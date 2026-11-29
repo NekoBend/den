@@ -157,7 +157,7 @@ ARG LSD_VERSION=1.2.0
 # renovate: datasource=crate depName=procs versioning=semver
 ARG PROCS_VERSION=0.14.12
 # renovate: datasource=crate depName=ripgrep versioning=semver
-ARG RIPGREP_VERSION=15.2.0
+ARG RIPGREP_VERSION=16.0.0
 # renovate: datasource=crate depName=sd versioning=semver
 ARG SD_VERSION=1.0.0
 # renovate: datasource=crate depName=tealdeer versioning=semver
