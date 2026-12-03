@@ -7,6 +7,26 @@
 # An empty list is fine: `vulnerabilities:` alone, or `vulnerabilities: []`.
 # docker/README.md, "Weekly build and scan", has the rules.
 vulnerabilities:
+  - id: CVE-2026-140230
+    paths:
+      - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
+    expired_at: 2026-12-24
+    statement: >-
+      node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
+      only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
+      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      an NPM_VERSION update. The * is the Node.js release directory, which
+      NODE_VERSION updates change.
+  - id: CVE-2026-140231
+    paths:
+      - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
+    expired_at: 2026-12-24
+    statement: >-
+      node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
+      only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
+      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      an NPM_VERSION update. The * is the Node.js release directory, which
+      NODE_VERSION updates change.
   - id: CVE-2026-140234
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
