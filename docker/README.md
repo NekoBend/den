@@ -871,8 +871,11 @@ pushed.
   finding is still there. The way out is Renovate's update that brings the
   fix (a new `*_VERSION` release or a new base image digest): delete the
   entry once that update is merged, and the next run fails if the finding is
-  still there. Findings in npm's own dependencies do not go there: a new
-  `NPM_VERSION` fixes those. `tests/den` checks every entry.
+  still there. Findings in npm's own dependencies go there only while no
+  npm release has the fix yet, with the path of the package in npm's own
+  `node_modules` and a `*` for the Node.js release directory; once one
+  has it, the `NPM_VERSION` update fixes them. `tests/den` checks every
+  entry.
 - When a run fails, its `notify` job opens an issue titled
   "dev image weekly scan failed" that links the run, or, while that issue is
   open, adds a comment to it instead. Close the issue once a run passes
