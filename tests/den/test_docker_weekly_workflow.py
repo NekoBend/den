@@ -566,25 +566,55 @@ def test_every_ignore_entry_is_one_id_in_one_image_file_with_a_reason():
         path = paths[0]
         # A path in the image as Trivy names it: relative to its root, in a
         # directory (a name without a "/" may be an aggregate target), and no
-        # glob (Trivy matches each entry with doublestar).
+        # glob (Trivy matches each entry with doublestar), but for a package
+        # of npm's own, whose Node.js release directory is a "*" (below).
         assert isinstance(path, str), entry
-        assert re.fullmatch(r"[\w.+-]+(/[\w.+-]+)+", path), path
+        if not _NPM_BUNDLED.fullmatch(path):
+            assert re.fullmatch(r"[\w.+-]+(/[\w.+-]+)+", path), path
         assert path not in _AGGREGATE_TARGETS, path
         assert ".." not in path.split("/"), path
         assert isinstance(entry["statement"], str), entry
         assert entry["statement"].strip(), entry
 
 
-def test_no_ignore_entry_covers_an_npm_package():
-    # npm's bundled dependencies get their fixes with a new NPM_VERSION; the
-    # scan keeps failing on them until that comes. "Node.js" is the target
-    # every npm package in the image is listed under (_AGGREGATE_TARGETS).
+# A package npm bundles, in npm's own node_modules under any Node.js release
+# directory of nvm: the one form of an npm package path an entry may have.
+_NPM_BUNDLED = re.compile(
+    r"home/dev/\.nvm/versions/node/\*/lib/node_modules/npm/node_modules/"
+    r"(@[\w.-]+/)?[\w.-]+/package\.json"
+)
+
+
+def test_an_ignore_entry_covers_an_npm_package_only_while_npm_lacks_the_fix():
+    # npm's bundled dependencies get their fixes with a new NPM_VERSION. Only
+    # while no npm release has the fix yet may an entry wait for it, and then
+    # only for that package inside npm itself, naming the npm issue it waits
+    # on: never "Node.js", the target every npm package in the image is
+    # listed under (_AGGREGATE_TARGETS), nor a package another tool installs.
     for entry in _ignore_entries():
         for path in entry["paths"]:
             assert path != "Node.js", path
             parts = path.split("/")
-            assert "node_modules" not in parts, path
-            assert parts[-1] != "package.json", path
+            if "node_modules" in parts or parts[-1] == "package.json":
+                assert _NPM_BUNDLED.fullmatch(path), path
+                assert "npm/cli#" in " ".join(entry["statement"].split()), entry
+                assert "NPM_VERSION" in entry["statement"], entry
+
+
+def test_the_npm_bundled_path_form_matches_only_npms_own_packages():
+    for path in (
+        "home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json",
+        "home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/@npmcli/agent/package.json",
+    ):
+        assert _NPM_BUNDLED.fullmatch(path), path
+    for path in (
+        "Node.js",
+        "home/dev/.nvm/versions/node/v26.13.1/lib/node_modules/npm/node_modules/tar/package.json",
+        "home/dev/.nvm/versions/node/*/lib/node_modules/other/node_modules/tar/package.json",
+        "home/dev/.nvm/versions/node/**/lib/node_modules/npm/node_modules/tar/package.json",
+        "home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/*/package.json",
+    ):
+        assert not _NPM_BUNDLED.fullmatch(path), path
 
 
 # The longest an entry may wait: its expired_at is at most this many days
