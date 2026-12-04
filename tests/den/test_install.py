@@ -1,5 +1,6 @@
 """Tests for den install (den/_install.py)."""
 
+import json
 import os
 from pathlib import Path
 
@@ -251,8 +252,8 @@ def test_interactive_dispatches(monkeypatch):
 
     monkeypatch.setattr(_install, "_windows", lambda: False)  # plugins Q is POSIX-only
     # confirm: shell?Y extras?N zsh-plugins?N skills?Y parent?Y cheatsheets?N
-    # ; select -> [claude]
-    answers = iter([True, False, False, True, True, False])
+    # mods?N ; select -> [claude]
+    answers = iter([True, False, False, True, True, False, False])
     monkeypatch.setattr(_ui, "confirm", lambda *a, **k: next(answers))
     monkeypatch.setattr(_ui, "select", lambda *a, **k: ["claude"])
     calls = {}
@@ -274,8 +275,8 @@ def test_interactive_opts_into_zsh_plugins(monkeypatch):
     from den import _install, _ui
 
     monkeypatch.setattr(_install, "_windows", lambda: False)
-    # confirm: shell?Y extras?Y zsh-plugins?Y skills?N cheatsheets?N
-    answers = iter([True, True, True, False, False])
+    # confirm: shell?Y extras?Y zsh-plugins?Y skills?N cheatsheets?N mods?N
+    answers = iter([True, True, True, False, False, False])
     monkeypatch.setattr(_ui, "confirm", lambda *a, **k: next(answers))
     calls = {}
     monkeypatch.setattr(
@@ -291,7 +292,7 @@ def test_interactive_weak_profile_question_for_mixed_tools(monkeypatch):
 
     monkeypatch.setattr(_install, "_windows", lambda: False)
     # shell?N skills?Y -> select [cline] -> parent?Y weak-profile?Y cheatsheets?N
-    answers = iter([False, True, True, True, False])
+    answers = iter([False, True, True, True, False, False])
     monkeypatch.setattr(_ui, "confirm", lambda *a, **k: next(answers))
     monkeypatch.setattr(_ui, "select", lambda *a, **k: ["cline"])
     calls = {}
@@ -972,8 +973,8 @@ def test_interactive_install_reports_a_broken_reference(tmp_path, monkeypatch, c
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    # shell?N skills?Y -> select [claude] -> parent?N cheatsheets?N
-    answers = iter([False, True, False, False])
+    # shell?N skills?Y -> select [claude] -> parent?N cheatsheets?N mods?N
+    answers = iter([False, True, False, False, False])
     monkeypatch.setattr(_ui, "confirm", lambda *a, **k: next(answers))
     monkeypatch.setattr(_ui, "select", lambda *a, **k: ["claude"])
     assert _install._interactive() == 2
@@ -1094,3 +1095,140 @@ def test_dist_build_skips_a_md_that_is_not_utf8(tmp_path, monkeypatch):
     _portable.build_tree(out)
     assert (out / "demo" / "SKILL.md").read_bytes() == b"# Demo\n\nNo paths here.\n"
     assert (out / "demo" / "examples" / "blob.md").read_bytes() == b"\xff\xfe\x00binary"
+
+
+def _mods_home(tmp_path, monkeypatch):
+    """Point the data dir at tmp_path; return where den install mods writes."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    return tmp_path / "den" / "claude-mods"
+
+
+def test_install_mods_deploys_a_folder_marketplace_and_prints_the_commands(
+    tmp_path, monkeypatch, capsys
+):
+    dest = _mods_home(tmp_path, monkeypatch)
+    assert install_main(["mods"]) == 0
+    market = json.loads((dest / ".claude-plugin" / "marketplace.json").read_text())
+    assert market["name"] == "den"
+    assert [p["source"] for p in market["plugins"]] == ["./den-view"]
+    assert (dest / "den-view" / ".claude-plugin" / "plugin.json").is_file()
+    assert (dest / "den-view" / "hooks" / "register.tsx").is_file()
+    # The mod's own tests and the types the engine writes stay behind.
+    assert not (dest / "den-view" / "tests").exists()
+    assert not (dest / "den-view" / ".claude-plugin" / "types").exists()
+    out = capsys.readouterr().out
+    # den changes no Claude Code setting: it prints the two commands.
+    assert f"  claude plugin marketplace add {_install._quoted(dest)}\n" in out
+    assert "  claude plugin install den-view@den\n" in out
+    assert "/reload-plugins" in out
+
+
+def test_install_mods_dry_run_writes_nothing(tmp_path, monkeypatch, capsys):
+    dest = _mods_home(tmp_path, monkeypatch)
+    assert install_main(["mods", "--dry-run"]) == 0
+    assert not dest.exists()
+    assert "[dry-run] claude-mods ->" in capsys.readouterr().out
+
+
+def test_install_mods_rejects_an_unknown_arg(tmp_path, monkeypatch, capsys):
+    _mods_home(tmp_path, monkeypatch)
+    assert install_main(["mods", "--all"]) == 2
+    assert "unexpected arg '--all'" in capsys.readouterr().err
+
+
+def test_install_mods_without_a_bundle_says_so(tmp_path, monkeypatch, capsys):
+    from den import _content
+
+    _mods_home(tmp_path, monkeypatch)
+    monkeypatch.setattr(_content, "content_root", lambda: tmp_path / "nothing")
+    assert install_main(["mods"]) == 1
+    assert "no Claude Code mods are bundled" in capsys.readouterr().err
+
+
+def test_uninstall_mods_removes_identical_and_names_the_claude_commands(
+    tmp_path, monkeypatch, capsys
+):
+    from den._uninstall import main as uninstall_main
+
+    dest = _mods_home(tmp_path, monkeypatch)
+    install_main(["mods"])
+    capsys.readouterr()
+    assert uninstall_main(["mods", "--yes"]) == 0
+    assert not (dest / "den-view" / "hooks" / "register.tsx").exists()
+    out = capsys.readouterr().out
+    assert "claude plugin uninstall den-view@den" in out
+    assert "claude plugin marketplace remove den" in out
+
+
+def test_interactive_offers_mods_opt_in(monkeypatch):
+    from den import _install, _ui
+
+    monkeypatch.setattr(_install, "_windows", lambda: False)
+    # confirm: shell?N skills?N cheatsheets?N mods?Y
+    answers = iter([False, False, False, True])
+    asked = []
+
+    def confirm(question, **kw):
+        asked.append((question, kw.get("default")))
+        return next(answers)
+
+    monkeypatch.setattr(_ui, "confirm", confirm)
+    calls = []
+    monkeypatch.setattr(_install, "_install_mods", lambda argv: calls.append(argv) or 0)
+    assert _install._interactive() == 0
+    assert calls == [[]]
+    assert "Claude Code mods" in asked[-1][0]
+    assert asked[-1][1] is False  # opt-in
+
+
+@pytest.mark.parametrize(
+    ("path", "windows", "expected"),
+    [
+        ("/home/a/den", False, "/home/a/den"),
+        ("/home/a b/den", False, "'/home/a b/den'"),
+        ("/home/it's/den", False, "'/home/it'\"'\"'s/den'"),
+        # Review A-den-install-mods-1: a backslash, braces and a glob stay literal.
+        ("/data/a\\b/den", False, "'/data/a\\b/den'"),
+        ("/data/{one,two}/den", False, "'/data/{one,two}/den'"),
+        ("/data/x*/den", False, "'/data/x*/den'"),
+        # Review A-den-install-mods-2: PowerShell's literal string for $, `, %, ^.
+        ("C:\\Users\\a\\den", True, "C:\\Users\\a\\den"),
+        ("C:\\Users\\a b\\den", True, "'C:\\Users\\a b\\den'"),
+        ("C:\\Users\\$team\\den", True, "'C:\\Users\\$team\\den'"),
+        ("C:\\d\\a`b\\den", True, "'C:\\d\\a`b\\den'"),
+        ("C:\\d\\%USERNAME%^x\\den", True, "'C:\\d\\%USERNAME%^x\\den'"),
+        ("C:\\d\\it's\\den", True, "'C:\\d\\it''s\\den'"),
+    ],
+)
+def test_mods_commands_quote_a_path_the_shell_would_split(
+    monkeypatch, path, windows, expected
+):
+    from den import _install
+
+    monkeypatch.setattr(_install, "_windows", lambda: windows)
+    # The text as given: a PurePosixPath would fold a Windows path's backslashes.
+    monkeypatch.setattr(_install, "Path", str)
+    cmds = _install._mods_commands(path, "den", ["den-view"])
+    assert cmds[0] == f"claude plugin marketplace add {expected}"
+    assert cmds[1:] == ["claude plugin install den-view@den"]
+
+
+def test_mods_quoting_survives_a_posix_shell(tmp_path):
+    """A quoted path reaches the program as the one directory den wrote."""
+    import shutil
+    import subprocess
+
+    from den import _install
+
+    sh = shutil.which("sh")
+    if sh is None or os.name == "nt":
+        pytest.skip("a POSIX shell's quoting (Windows prints PowerShell's)")
+    for name in ["a b", "a\\b", "{one,two}", "x*", "it's", "$HOME"]:
+        path = tmp_path / name / "den"
+        out = subprocess.run(
+            [sh, "-c", f"printf '%s\\n' {_install._quoted(path)}"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        assert out == f"{path}\n"

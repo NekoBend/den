@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -38,7 +39,14 @@ from pathlib import Path
 from typing import Protocol
 
 from . import _ui
-from ._content import cheatsheets_dir, dist_dir, shared_dir, skills_dir
+from ._content import (
+    cheatsheets_dir,
+    dist_dir,
+    mod_files,
+    mods_dir,
+    shared_dir,
+    skills_dir,
+)
 from ._exe import find_tool
 from ._fsafe import _NOFOLLOW, _refuse_symlink, _write_guarded
 
@@ -1175,6 +1183,14 @@ def _interactive() -> int:
     if _ui.confirm("Install the offline cheatsheets?", default=False):
         rc |= _install_cheatsheets([])
 
+    # Opt-in: a mod reshapes Claude Code's own screen. Copying it changes
+    # nothing until the person runs the commands it prints.
+    if _ui.confirm(
+        "Install den's Claude Code mods (den-view: labels, DECIDE pane, frames)?",
+        default=False,
+    ):
+        rc |= _install_mods([])
+
     return rc
 
 
@@ -1217,6 +1233,109 @@ def _install_cheatsheets(argv: list[str]) -> int:
     return 1 if writer.commit() else 0
 
 
+def _mods_target() -> Path:
+    """Return where `den install mods` puts den's Claude Code mods."""
+    base = os.environ.get("XDG_DATA_HOME")
+    root = Path(base) if base else Path.home() / ".local" / "share"
+    return root / "den" / "claude-mods"
+
+
+def _marketplace(root: Path) -> tuple[str, list[str]] | None:
+    """Return the marketplace's name and its plugins' names, read from
+    root/.claude-plugin/marketplace.json, or None when it is missing or
+    holds no such names."""
+    try:
+        data = json.loads(
+            (root / ".claude-plugin" / "marketplace.json").read_text("utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    name = data.get("name") if isinstance(data, dict) else None
+    plugins = data.get("plugins") if isinstance(data, dict) else None
+    if not isinstance(name, str) or not isinstance(plugins, list):
+        return None
+    names = [
+        p["name"]
+        for p in plugins
+        if isinstance(p, dict) and isinstance(p.get("name"), str)
+    ]
+    return (name, names) if names else None
+
+
+def _quoted(path: Path) -> str:
+    """Return a path as one literal argument for the person's shell.
+
+    On POSIX, shlex.quote: nothing in it is expanded (backslashes, braces,
+    globs, $, quotes). On Windows the commands are for PowerShell, den's
+    shell there: a path with anything beyond letters, digits and
+    _-.:\\/ goes in single quotes, PowerShell's literal string, each ' doubled.
+    """
+    text = str(path)
+    if not _windows():
+        return shlex.quote(text)
+    if re.fullmatch(r"[A-Za-z0-9_\-.:\\/]+", text):
+        return text
+    return "'" + text.replace("'", "''") + "'"
+
+
+def _mods_commands(dest: Path, market: str, plugins: list[str]) -> list[str]:
+    """Return the commands that register the deployed folder with Claude Code
+    and turn each mod on. den runs neither: they change Claude Code's own
+    settings (extraKnownMarketplaces, enabledPlugins), which stay the
+    person's to change."""
+    return [f"claude plugin marketplace add {_quoted(dest)}"] + [
+        f"claude plugin install {name}@{market}" for name in plugins
+    ]
+
+
+def _install_mods(argv: list[str]) -> int:
+    """Deploy den's Claude Code mods to the data dir as a folder marketplace,
+    then print the commands that turn them on. Claude Code reads a folder
+    marketplace's plugins from the folder itself and fetches nothing, so a
+    later `den install mods` reaches a session through /reload-plugins."""
+    dry_run = force = False
+    for a in argv:
+        if a == "--dry-run":
+            dry_run = True
+        elif a == "--force":
+            force = True
+        else:
+            print(f"den install mods: unexpected arg '{a}'", file=sys.stderr)
+            return 2
+
+    src = mods_dir()
+    listed = _marketplace(src)
+    files = mod_files()
+    if listed is None or not files:
+        print("den install mods: no Claude Code mods are bundled", file=sys.stderr)
+        return 1
+    market, plugins = listed
+    dest_root = _mods_target()
+    if dry_run:
+        print(
+            f"[dry-run] claude-mods -> {dest_root}/"
+            f" ({len(files)} files: {', '.join(plugins)})"
+        )
+        return 0
+    writer = _Writer(force=force)
+    for f in files:
+        writer.stage(dest_root / f.relative_to(src), f.read_bytes())
+    print(f"installing Claude Code mods -> {dest_root}")
+    skipped = writer.commit()
+    shell = " in PowerShell" if _windows() else ""
+    print(
+        f"\nTo turn them on in Claude Code, run once{shell} (den changes no"
+        " Claude Code setting itself):"
+    )
+    for line in _mods_commands(dest_root, market, plugins):
+        print(f"  {line}")
+    print(
+        "After a later 'den install mods', run /reload-plugins in a session to"
+        " load the new version."
+    )
+    return 1 if skipped else 0
+
+
 def _usage() -> None:
     print(
         "usage: den install [<target>] [args]\n"
@@ -1231,6 +1350,8 @@ def _usage() -> None:
         "         [--coreutils|--no-coreutils] [--bin|--no-bin] [--zsh-plugins]\n"
         "  cheatsheets [--dry-run] [--force]                  "
         " bundled sheets -> data dir\n"
+        "  mods   [--dry-run] [--force]                        "
+        " Claude Code mods -> data dir\n"
         "\n"
         "Existing files that differ are kept unless you confirm (or pass --force,\n"
         "which first copies each one it overwrites to <file>.den.bak, or to\n"
@@ -1256,7 +1377,7 @@ def main(argv: list[str] | None = None) -> int:  # ruff: ignore[too-many-return-
     target, rest = args[0], args[1:]
     # Leaf-level help: `den install skills --help` etc. should print usage, not
     # error.
-    if target in {"skills", "shell", "cheatsheets"} and any(
+    if target in {"skills", "shell", "cheatsheets", "mods"} and any(
         a in {"-h", "--help", "help"} for a in rest
     ):
         _usage()
@@ -1275,8 +1396,11 @@ def main(argv: list[str] | None = None) -> int:  # ruff: ignore[too-many-return-
         )
     if target == "cheatsheets":
         return _install_cheatsheets(rest)
+    if target == "mods":
+        return _install_mods(rest)
     print(
-        f"den install: unknown target '{target}' (try: skills, shell, cheatsheets)",
+        f"den install: unknown target '{target}'"
+        " (try: skills, shell, cheatsheets, mods)",
         file=sys.stderr,
     )
     return 2

@@ -1281,9 +1281,13 @@ def test_interactive_uninstalls_cheatsheets(monkeypatch):
         "_uninstall_cheatsheets",
         lambda argv: calls.append(("cheatsheets", argv)) or 0,
     )
+    monkeypatch.setattr(
+        _uninstall, "_uninstall_mods", lambda argv: calls.append(("mods", argv)) or 0
+    )
     assert _uninstall._interactive() == 0
     assert ("shell", []) in calls
     assert ("cheatsheets", []) in calls  # was never dispatched before the fix
+    assert ("mods", []) in calls  # parity with install's mods question
 
 
 def _interactive_skills_flags(monkeypatch, *, parent: bool):
@@ -1341,7 +1345,7 @@ def test_uninstall_usage_common_flags_scoped(capsys):
     # The "Common" flags line must not claim --yes/--dry-run apply to every
     # target: `den uninstall hook` rejects them (exit 2), so the line is scoped.
     assert uninstall_main(["--help"]) == 0
-    assert "Common (skills/shell/cheatsheets):" in capsys.readouterr().out
+    assert "Common (skills/shell/cheatsheets/mods):" in capsys.readouterr().out
 
 
 def test_uninstall_leaf_help_prints_usage(capsys):

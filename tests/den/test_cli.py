@@ -102,7 +102,7 @@ def test_help_names_no_removed_command(capsys):
     out = capsys.readouterr().out
     assert "memory" not in out
     assert "board" not in out
-    assert "install   [skills|shell|cheatsheets]" in out
+    assert "install   [skills|shell|cheatsheets|mods]" in out
 
 
 def test_ctrl_c_exits_130_without_a_traceback(monkeypatch, capsys):
