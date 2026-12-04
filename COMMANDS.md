@@ -708,8 +708,8 @@ this is the shape.
 
 | Command | Does |
 |---|---|
-| `den install [skills\|shell\|cheatsheets]` | deploy a component (no target on a TTY = interactive); `skills --profile weak\|frontier` picks the parent-prompt profile (frontier default) |
-| `den uninstall [skills\|shell\|hook\|cheatsheets]` | remove den-identical files for a component; `hook` takes the hooks an older den installed out of the current workspace |
+| `den install [skills\|shell\|cheatsheets\|mods]` | deploy a component (no target on a TTY = interactive); `skills --profile weak\|frontier` picks the parent-prompt profile (frontier default); `mods` copies the Claude Code mods and prints the two `claude plugin` commands that turn them on |
+| `den uninstall [skills\|shell\|hook\|cheatsheets\|mods]` | remove den-identical files for a component; `hook` takes the hooks an older den installed out of the current workspace |
 | `den upgrade [--refresh] [--force]` | upgrade den via uv; `--refresh` redeploys, with the new binary, only the skills, parent prompts and shell files the old version deployed and nobody edited (`--force` also replaces edited skill and shell files, backing each up to `<file>.den.bak`; a parent prompt not exactly as den deployed it is never touched) (alias: `den update`) |
 | `den install shell` | the command in this reference — deploys bash/zsh/pwsh/cmd config |
 | `den hook run` | a no-op left for the hooks an older den installed (the rest of `den hook`, and `den memory`, were removed: [`MIGRATIONS.md`](MIGRATIONS.md), section 9) |

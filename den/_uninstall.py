@@ -632,6 +632,42 @@ def _uninstall_cheatsheets(argv: list[str]) -> int:
     return remover.commit(assume_yes=assume_yes, dry_run=dry_run)
 
 
+def _uninstall_mods(argv: list[str]) -> int:
+    """Remove the den-identical files `den install mods` deployed, and say
+    which Claude Code commands take their registration out: den never made
+    it, so den does not undo it."""
+    assume_yes = "--yes" in argv
+    dry_run = "--dry-run" in argv
+    for a in argv:
+        if a not in {"--yes", "--dry-run"}:
+            print(f"den uninstall mods: unexpected arg '{a}'", file=sys.stderr)
+            return 2
+
+    from ._content import mod_files, mods_dir
+    from ._install import _marketplace, _mods_target
+
+    src = mods_dir()
+    listed = _marketplace(src)
+    files = mod_files()
+    if listed is None or not files:
+        print("den uninstall mods: no Claude Code mods are bundled", file=sys.stderr)
+        return 1
+    dest_root = _mods_target()
+    remover = _Remover()
+    for f in files:
+        remover.stage(dest_root / f.relative_to(src), f.read_bytes())
+    # den owns den/claude-mods/ (and its den/ parent); stop pruning at the XDG
+    # data root, which is the user's.
+    remover.boundary(dest_root.parent.parent)
+    rc = remover.commit(assume_yes=assume_yes, dry_run=dry_run)
+    market, plugins = listed
+    print("If you turned the mods on in Claude Code, these take them out:")
+    for name in plugins:
+        print(f"  claude plugin uninstall {name}@{market}")
+    print(f"  claude plugin marketplace remove {market}")
+    return rc
+
+
 def _interactive() -> int:
     from ._install import _TOOLS
 
@@ -665,6 +701,8 @@ def _interactive() -> int:
     # prints "Nothing to remove." when the user never installed them.
     _ui.say("\n# offline cheatsheets")
     rc |= _uninstall_cheatsheets([])
+    _ui.say("\n# Claude Code mods")
+    rc |= _uninstall_mods([])
     _ui.say(
         "\nden no longer installs hooks: run 'den uninstall hook' inside each "
         "project where an older den installed them."
@@ -683,8 +721,9 @@ def _usage() -> None:
         "  shell\n"
         "  hook   [--tool T]... [--all-tools] [--config PATH]\n"
         "  cheatsheets\n"
+        "  mods\n"
         "\n"
-        "Common (skills/shell/cheatsheets): [--yes] skip the confirm, "
+        "Common (skills/shell/cheatsheets/mods): [--yes] skip the confirm, "
         "[--dry-run] show the plan only.\n"
         "\n"
         "Only files identical to den's version are removed; files you changed are\n"
@@ -707,7 +746,7 @@ def main(argv: list[str] | None = None) -> int:  # ruff: ignore[too-many-return-
     target, rest = args[0], args[1:]
     # Leaf-level help: `den uninstall skills --help` etc. should print usage, not
     # error.
-    if target in {"skills", "shell", "hook", "cheatsheets"} and any(
+    if target in {"skills", "shell", "hook", "cheatsheets", "mods"} and any(
         a in {"-h", "--help", "help"} for a in rest
     ):
         _usage()
@@ -722,9 +761,11 @@ def main(argv: list[str] | None = None) -> int:  # ruff: ignore[too-many-return-
         return _cmd_remove(rest)
     if target == "cheatsheets":
         return _uninstall_cheatsheets(rest)
+    if target == "mods":
+        return _uninstall_mods(rest)
     print(
         f"den uninstall: unknown target '{target}' "
-        "(try: skills, shell, hook, cheatsheets)",
+        "(try: skills, shell, hook, cheatsheets, mods)",
         file=sys.stderr,
     )
     return 2

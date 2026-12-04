@@ -1,6 +1,6 @@
 """den - the installer for your LLM skills and machine environment.
 
-  install    deploy skills, the shell environment, or cheatsheets
+  install    deploy skills, the shell environment, cheatsheets, or Claude Code mods
   uninstall  remove den-installed files (keeping ones you changed)
   upgrade    upgrade den itself via uv; --refresh redeploys bundled content
 
@@ -25,11 +25,11 @@ def _usage() -> None:
         "den installs your LLM skills and machine environment.\n"
         "\n"
         "Commands:\n"
-        "  install   [skills|shell|cheatsheets]     "
+        "  install   [skills|shell|cheatsheets|mods]     "
         "  deploy (interactive if no target)\n"
-        "  uninstall [skills|shell|hook|cheatsheets]"
+        "  uninstall [skills|shell|hook|cheatsheets|mods]"
         "  remove den-installed files\n"
-        "  upgrade   [--refresh] [--force]           "
+        "  upgrade   [--refresh] [--force]                "
         " upgrade den via uv (alias: update)\n"
         "\n"
         "Run 'den <command> --help' for command-specific options.\n"

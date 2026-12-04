@@ -25,6 +25,7 @@ den install skills --all-tools     # LLM agent skills into every tool's dirs
 den install skills --tool claude   # ...or just one tool
 den install skills --target ~/.codex --codex-config   # print the Codex TOML block
 den install cheatsheets            # deploy the offline cheatsheets to your data dir
+den install mods                   # copy den's Claude Code mods (den-view); prints how to turn them on
 ```
 
 See `agents/README.md` for the skill system, `den/README.md` for the full `den`
@@ -41,6 +42,7 @@ stateless uninstall cannot reach files den no longer deploys.
 - `den/`        the `den` CLI package: a `uv` tool that bundles the deployable content and installs it (`install`, `uninstall`, `upgrade`). Its only deps are `questionary` + `rich` for the interactive UI, with a stdlib fallback. See `den/README.md`.
 - `shell/`       the interactive shell sources: bash/zsh, a PowerShell port, CMD shims, starship (deployed by `den install shell`). See `shell/README.md`.
 - `cheatsheets/` quick references (Python, regex, shell one-liners).
+- `claude-mods/` Claude Code mods (plugins that reshape Claude Code's own terminal), as a folder marketplace (deployed by `den install mods`).
 - `docker/`      the Ubuntu dev container image. See `docker/README.md`.
 - `tests/`       `tests/den/` pytest suite for the `den` CLI plus `tests/shell/` bash/zsh/pwsh functional tests (via `tests/shell/Dockerfile`).
 

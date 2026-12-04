@@ -1,0 +1,1 @@
+{ "name": "den-view", "version": "0.1.0", "description": "A tidier Claude Code terminal for den: who sent each row (yours and Claude's framed), open DECIDE: items above the prompt and numbered, foldable in the transcript, a summary line on each file edit, the context fill on the status line, and /view decides, edits or context panes", "types": "./types/index.d.ts" }

@@ -1,7 +1,8 @@
 # den - the unified CLI
 
 A small CLI for LLM-assisted development. It bundles the deployable content
-(skills, shared resources, parent prompts, shell sources, cheatsheets) into its
+(skills, shared resources, parent prompts, shell sources, cheatsheets, Claude
+Code mods) into its
 wheel and installs it, plus a verification helper the skills call.
 
 This is the `den/` package of the `den` repo: a self-contained `uv` tool whose
@@ -23,14 +24,31 @@ source on disk; from a checkout it falls back to the repo root (`_content.py`).
 ## Commands
 
 ```
-den install   [skills|shell|cheatsheets]        interactive setup, or one target
-den uninstall [skills|shell|hook|cheatsheets]   remove den files, keeping your edits
-den upgrade   [--refresh] [--force]             upgrade den via uv (alias: update)
+den install   [skills|shell|cheatsheets|mods]       interactive setup, or one target
+den uninstall [skills|shell|hook|cheatsheets|mods]  remove den files, keeping your edits
+den upgrade   [--refresh] [--force]                 upgrade den via uv (alias: update)
 
 # runtime plumbing (not everyday commands):
 den verify <file.py...>               format/lint/typecheck each file, config-faithfully
 den hook run ...                      a no-op left for hooks an older den installed
 ```
+
+`den install mods` copies den's Claude Code mods (today den-view) to
+`$XDG_DATA_HOME/den/claude-mods` (default `~/.local/share/den/claude-mods`), a
+folder marketplace, and prints the commands that turn them on:
+
+```
+claude plugin marketplace add ~/.local/share/den/claude-mods
+claude plugin install den-view@den
+```
+
+den runs neither: they change Claude Code's own settings, which stay yours to
+change. Claude Code reads a folder marketplace's plugins from the folder
+itself and fetches nothing, so after a later `den install mods` a
+`/reload-plugins` in a session loads the new version. It is opt-in: the
+interactive `den install` asks (default no), and `den upgrade --refresh` does
+not touch it. `den uninstall mods` removes the copied files and prints the
+`claude plugin uninstall` / `marketplace remove` commands.
 
 `den install` never silently clobbers local edits: files that already exist and
 differ from the bundled version are listed and you are asked once before

@@ -1,0 +1,12 @@
+{
+  "name": "den",
+  "owner": { "name": "den" },
+  "description": "den's Claude Code mods, deployed by `den install mods` as a folder marketplace",
+  "plugins": [
+    {
+      "name": "den-view",
+      "source": "./den-view",
+      "description": "A tidier Claude Code terminal for den: who sent each row, open DECIDE and NEEDED items in a band and a pane, framed replies and edits, the context fill, and a history of decisions"
+    }
+  ]
+}
