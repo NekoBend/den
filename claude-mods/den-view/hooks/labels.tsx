@@ -1,0 +1,142 @@
+import { timeOf } from './times'
+import type { On } from 'claude-code'
+
+// The label a row's origin gets, or undefined to leave the row as it is.
+// The origin is the engine's own stamp (UserMessage props.origin), never the
+// row's text, so a message cannot claim another sender by what it says.
+export function labelFor(
+  origin: { kind: string; name?: string; server?: string },
+  from?: { name: string },
+): string | undefined {
+  switch (origin.kind) {
+    // A prompt sent from the phone over Remote Control can reach the session
+    // as typed at the terminal (seen 2026-12-04), so where the person typed
+    // is not told: both are You.
+    case 'composer':
+    case 'bridge':
+      return 'You'
+    case 'peer':
+      return from ? `Session: ${from.name}` : 'Another session'
+    // A SendMessage delivery comes from another session or from one of this
+    // session's own subagents, and the origin does not tell which (a
+    // subagent's report was labeled a session, 2026-12-04): From.
+    case 'peer-send-message':
+      return from ? `From: ${from.name}` : 'Message'
+    case 'task-notification':
+      return 'Notification'
+    case 'scheduled-trigger':
+      return 'Timer'
+    case 'plugin':
+      return origin.name ? `Mod: ${origin.name}` : 'Mod'
+    case 'channel':
+      return origin.server ? `Channel: ${origin.server}` : 'Channel'
+    default:
+      return undefined
+  }
+}
+
+// The theme colors of the frames round the person's rows and Claude's.
+export const USER_FRAME = 'suggestion'
+export const CLAUDE_FRAME = 'claude'
+
+// Each sender's tag color on the terminal: the person's and Claude's are their
+// frames' theme colors; the rest are plain terminal colors, one per kind, so
+// a session's message, a notification and a timer read apart at a glance.
+export function tagColor(kind: string): string | undefined {
+  switch (kind) {
+    case 'composer':
+    case 'bridge':
+      return USER_FRAME
+    case 'peer':
+    case 'peer-send-message':
+      return 'magenta'
+    case 'task-notification':
+      return 'gray'
+    case 'scheduled-trigger':
+      return 'cyan'
+    case 'plugin':
+      return 'blue'
+    case 'channel':
+      return 'green'
+    default:
+      return undefined
+  }
+}
+
+export function registerLabels(on: On): void {
+  // Drawing only: the stored message and what the model reads stay as they
+  // were. A label goes in front of the row's text on every surface; on the
+  // terminal the person's own rows (typed there or on the phone) are framed.
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const label = labelFor(e.props.origin, e.props.from)
+    // The label carries the time the message was stored, when the mod saw it.
+    const at = label === undefined ? undefined : await timeOf($, e.props.text)
+    const head = at === undefined ? label : `${label} ${at}`
+    const isPersons = e.props.origin.kind === 'composer' || e.props.origin.kind === 'bridge'
+    if (e.surface === 'terminal' && isPersons) {
+      // Framed as Claude's replies are: who and when at the frame's top left.
+      const { Box, Text } = $.ui.resolve(e)
+      return (
+        <Box flexDirection="column" borderStyle="round" borderColor={USER_FRAME} paddingX={1}>
+          <Text color={USER_FRAME}>{head}</Text>
+          {await next(e)}
+        </Box>
+      )
+    }
+    const color = tagColor(e.props.origin.kind)
+    if (e.surface === 'terminal' && head !== undefined && color !== undefined) {
+      const { Box, Text } = $.ui.resolve(e)
+      // The engine's compact row opens with a blank line, so a tag beside it
+      // stood a line above the text. Folded, the mod draws the row itself:
+      // the tag in the sender's color, then the text's first line, dim, cut
+      // at the edge (ctrl+o shows all). Expanded, the tag heads the engine's
+      // row.
+      if (!e.props.isExpanded) {
+        const first = e.props.text.split('\n').find(line => line.trim() !== '') ?? ''
+        return (
+          <Box flexDirection="row" marginTop={1}>
+            <Text color={color} bold>
+              [{head}]{' '}
+            </Text>
+            <Box flexGrow={1} flexShrink={1}>
+              <Text dimColor wrap="truncate-end">
+                {first.trim()}
+              </Text>
+            </Box>
+          </Box>
+        )
+      }
+      return (
+        <Box flexDirection="column">
+          <Text color={color} bold>
+            [{head}]
+          </Text>
+          {await next(e)}
+        </Box>
+      )
+    }
+    // Other surfaces draw the row as the engine does.
+    return next(e)
+  })
+
+  // A slash command's output row: on the terminal, in a dim frame (red when
+  // the command failed); the engine draws the output inside as before. The
+  // command's own line stands right above it, so the frame names nothing.
+  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+    if (e.surface !== 'terminal') {
+      return next(e)
+    }
+    const { Box } = $.ui.resolve(e)
+    return (
+      <Box
+        flexDirection="column"
+        borderStyle="round"
+        borderDimColor={!e.props.isErrored}
+        {...(e.props.isErrored ? { borderColor: 'red' } : {})}
+        paddingX={1}
+      >
+        {await next(e)}
+      </Box>
+    )
+  })
+}

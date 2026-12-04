@@ -1,0 +1,17 @@
+// n: the item's number in this session (D1, D2, ...), never reused.
+export type Decide = { id: string; n: number; text: string; isDone: boolean }
+
+export type EditedFile = {
+  path: string
+  edits: number
+  added: number
+  removed: number
+  // When the last edit ended, in milliseconds since the epoch.
+  at: number
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    'den-view': { decides: Shaped<Decide[]>; files: Shaped<EditedFile[]>; shownDecide: string | null; decideChoices: Shaped<Array<{ id: string; text: string }>>; decideAnswers: Shaped<Array<{ id: string; text: string }>>; decideFolds: Shaped<Array<{ id: string; isFolded: boolean }>>; contextFill: Shaped<{ tokens: number; window: number; percent: number } | null>; rowTimes: Shaped<Array<{ key: string; at: number }>>; decisions: Shaped<Array<{ id: string; tag: string; title: string; reply: string; at: number; isSent?: boolean }>>; showHistory: boolean; loadedSession: string | null }
+  }
+}

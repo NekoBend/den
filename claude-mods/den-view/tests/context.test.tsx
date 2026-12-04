@@ -1,0 +1,67 @@
+import { expect, test } from 'claude-code/testing'
+
+import { contextLine, shortTokens } from '../hooks/context'
+
+test('tokens and the status line read short', () => {
+  expect([shortTokens(840), shortTokens(84_400), shortTokens(1_234_567)]).toEqual(['840', '84k', '1.2M'])
+  expect(contextLine({ tokens: 84_400, window: 200_000, percent: 42 })).toBe('Context 42% (84k / 200k)')
+  expect(contextLine({ window: 200_000 })).toBeUndefined()
+})
+
+test('each context measurement sets the status line', async ($, on) => {
+  const lines: Array<string | undefined> = []
+  on('ui.status', (_, e) => {
+    lines.push(e.text)
+    return { value: undefined }
+  })
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  await $.session.measure({ context: { tokens: 84_400, window: 200_000, percent: 42 }, rateLimits: [], changed: ['context'] })
+  await $.session.measure({ context: { window: 200_000 }, rateLimits: [], changed: ['cost'] })
+  expect(lines).toEqual(['Context 42% (84k / 200k)'])
+})
+
+test('the pane draws the fill and each category in use', async ($, on) => {
+  on('session.usage', () => ({
+    value: {
+      startedAt: 0,
+      rateLimits: [],
+      context: {
+        window: 200_000,
+        tokens: 50_000,
+        percent: 25,
+        breakdown: {
+          categories: [
+            { name: 'System prompt', tokens: 20_000, color: 'promptBorder', isDeferred: false, kind: 'used' },
+            { name: 'Messages', tokens: 30_000, color: 'claude', isDeferred: false, kind: 'used' },
+            { name: 'MCP tools', tokens: 9_000, color: 'inactive', isDeferred: true, kind: 'deferred' },
+            { name: 'Free space', tokens: 150_000, color: 'inactive', isDeferred: false, kind: 'free' },
+          ],
+          totalTokens: 50_000,
+          maxTokens: 200_000,
+          rawMaxTokens: 200_000,
+          autocompactSource: 'model-default',
+          percentage: 25,
+          gridRows: [],
+          model: 'claude-test',
+          memoryFiles: [{ path: '/x/CLAUDE.md', tokens: 4_000, type: 'User' }],
+          mcpTools: [],
+          agents: [],
+          isAutoCompactEnabled: true,
+          apiUsage: null,
+        },
+      },
+    },
+  }))
+  const pane = await $.ui.mount({
+    plugin: 'den-view',
+    component: 'Pane',
+    requestId: 'den-view-context',
+    surface: 'terminal',
+    props: { title: 'Context', isFocused: false, bodyColumns: 60 },
+  } as never)
+  expect(await pane.find({ type: 'Text', text: /Messages/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /MCP tools/ })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /^\s*30k\s+15%$/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /CLAUDE\.md/ })).toBeDefined()
+  await pane.unmount()
+})

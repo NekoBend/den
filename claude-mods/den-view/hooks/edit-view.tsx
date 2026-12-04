@@ -1,0 +1,219 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
+
+import type { EditedFile } from '../types'
+
+import { EDIT_TOOLS, countResult, countsText, diffSource, editedPath, shownPath } from './edits'
+
+export const EDITS_PANE = 'den-view-edits'
+export const EDITS_TITLE = 'Edited files'
+// Change the tag when EditedFile's fields change: it declines what an earlier
+// version stored, which outlives a reload.
+const files = atom({ plugin: 'den-view', key: 'files' } as const, [], {
+  shape: 'edited-files-1',
+})
+// The most files the list keeps, the least recently edited going first.
+const KEEP = 200
+// Whether a finished edit draws as the mod's frame (it follows the engine's
+// own fold). On again 2026-12-04 to try it alone, without the group unfold.
+const FRAME_EDITS = true
+// Whether a group made of edits alone is unfolded so each edit draws its
+// frame. Off: it overrode the engine's own fold of the group (the owner
+// found the rows right once it was gone).
+const UNFOLD_EDIT_GROUPS = false
+// The lines a new file's Write shows.
+const WRITE_HEAD = 8
+
+// File edits: a summary line over each edit's row, and the files edited in
+// their pane. `cwd` gives the session's directory, for relative paths.
+export async function snapshotFiles($: EngineInterface): Promise<EditedFile[]> {
+  return [...(await read($, files))]
+}
+
+export async function resetFiles($: EngineInterface): Promise<void> {
+  await update($, files, () => [])
+}
+
+// After a restart, when the session holds no edited files yet.
+export async function restoreFiles($: EngineInterface, saved: EditedFile[]): Promise<void> {
+  if ((await read($, files)).length === 0) {
+    await update($, files, () => saved.slice(-KEEP))
+  }
+}
+
+export function registerEdits(on: On, cwd: () => string | undefined): void {
+  // After each edit of the main conversation's or a subagent's: the file, how
+  // many edits, and the lines added and removed, as the tool's patch says.
+  on('tool.call', async ($, e, next) => {
+    const ran = await next(e)
+    // The tool's own arguments sit on the event beside its envelope.
+    const path = editedPath(e.tool, e)
+    if (path === undefined || ran.deny !== undefined || ran.isError) {
+      return ran
+    }
+    const counts = countResult(ran.result)
+    const at = await $.clock.now()
+    await update($, files, list => {
+      const before = list.find(one => one.path === path)
+      const rest = list.filter(one => one.path !== path)
+      const entry: EditedFile = {
+        path,
+        edits: (before?.edits ?? 0) + 1,
+        added: (before?.added ?? 0) + counts.added,
+        removed: (before?.removed ?? 0) + counts.removed,
+        at,
+      }
+      return [...rest, entry].slice(-KEEP)
+    })
+
+    return ran
+  })
+
+  // The summary line over each edit's row; the engine's own drawing of the
+  // edit, its diff included, stays under it.
+  // A finished edit on the terminal draws as one frame: the tool, the file's
+  // path (short: from the working folder, or …/scratchpad/…) and the lines
+  // added and removed, over the diff (Code, format diff; a new file's first
+  // WRITE_HEAD lines and how many more). A running, failed or interrupted
+  // call and another surface keep the engine's rows, the path made short.
+  // The terminal hands a standalone edit row isExpanded: true and draws its
+  // result inside it, no ToolResult row (seen 2026-12-04), so isExpanded
+  // cannot tell the ctrl+o view apart and is not asked: the frame stands in
+  // both, and a new file shows its head in both.
+  const isFramed = (surface: string, _isExpanded: boolean | undefined, isErrored: boolean) =>
+    FRAME_EDITS && surface === 'terminal' && !isErrored
+
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    const key = EDIT_TOOLS[e.props.tool]
+    const path = editedPath(e.props.tool, e.props.input)
+    if (path === undefined || key === undefined) {
+      // Another tool's row (a command, a search, an agent): on the terminal
+      // framed round it, Bash in the theme's shell color, the rest dim, red
+      // when it failed; the engine draws the row inside.
+      if (e.surface !== 'terminal') {
+        return next(e)
+      }
+      const { Box } = $.ui.resolve(e)
+      const color = e.props.isErrored ? 'red' : e.props.tool === 'Bash' ? 'bashBorder' : undefined
+      return (
+        <Box
+          flexDirection="column"
+          borderStyle="round"
+          borderDimColor={color === undefined}
+          {...(color === undefined ? {} : { borderColor: color })}
+          paddingX={1}
+        >
+          {await next(e)}
+        </Box>
+      )
+    }
+    const short = shownPath(path, cwd())
+    const output = e.props.output as { structuredPatch?: unknown; type?: unknown; content?: unknown } | undefined
+    const isDone = output !== undefined && !e.props.isRunning && !e.props.isInterrupted
+    // A NotebookEdit's result holds cell sources, no patch: the engine draws
+    // it, the path made short.
+    // Another surface may link or resolve the path: it gets the engine's
+    // row as it is.
+    if (e.surface !== 'terminal') {
+      return next(e)
+    }
+    if (!isDone || !isFramed(e.surface, e.props.isExpanded, e.props.isErrored) || e.props.tool === 'NotebookEdit') {
+      const input = { ...(e.props.input as Record<string, unknown>), [key]: short }
+      return next({ ...e, props: { ...e.props, input } })
+    }
+    const { Box, Code, Text } = $.ui.resolve(e)
+    const counts = countResult(output)
+    const created = output.type === 'create' && typeof output.content === 'string'
+    const lines = created ? String(output.content).replace(/\n$/, '').split('\n') : []
+    // Open or folded as the engine has the row: a click on it flips
+    // isExpanded, the engine's own fold. A button of the mod's on the row
+    // took the same click and flipped it back (the owner saw the two fight),
+    // so the frame has none.
+    const isOpen = e.props.isExpanded ?? false
+    return (
+      <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1} marginTop={1} width="100%">
+        <Text wrap="truncate-end">
+          <Text color="cyan" bold>
+            {e.props.tool}
+          </Text>{' '}
+          {short}{'  '}
+          <Text color="cyan" bold>
+            {countsText(counts)}
+          </Text>
+          {created ? <Text dimColor> (new file)</Text> : ''}
+        </Text>
+        {isOpen &&
+          (created ? (
+            <Box flexDirection="column">
+              <Code source={lines.slice(0, WRITE_HEAD).join('\n')} path={path} startLine={1} />
+              {lines.length > WRITE_HEAD && (
+                <Text dimColor>
+                  … {lines.length - WRITE_HEAD} more lines in the file
+                </Text>
+              )}
+            </Box>
+          ) : (
+            <Code source={diffSource(output.structuredPatch)} path={path} format="diff" />
+          ))}
+      </Box>
+    )
+  })
+
+  // A run of edits the transcript folds into one count line (Made 1 edit
+  // +1 -1): on the terminal, a group of edits alone unfolds where it is, so
+  // each edit draws as its own framed row. A group that also reads, searches
+  // or runs commands stays one line.
+  on('ui.render', { component: 'ToolGroup' }, ($, e, next) => {
+    const calls = e.props.calls
+    const isEditsOnly = calls.length > 0 && calls.every(call => EDIT_TOOLS[call.tool] !== undefined)
+    // Off for now (UNFOLD_EDIT_GROUPS): the engine's own fold of the group stands.
+    if (!UNFOLD_EDIT_GROUPS || e.surface !== 'terminal' || e.props.isExpanded || !isEditsOnly) {
+      return next(e)
+    }
+    return next({ ...e, props: { ...e.props, isExpanded: true } })
+  })
+
+  // The result row under an edit, where the terminal draws one apart: nothing
+  // where its ToolUse drew the frame, else the engine's, the path made short.
+  on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
+    const output = e.props.output as { filePath?: unknown } | undefined
+    if (EDIT_TOOLS[e.props.tool] === undefined || typeof output?.filePath !== 'string' || e.surface !== 'terminal') {
+      return next(e)
+    }
+    if (isFramed(e.surface, e.props.isExpanded, e.props.isErrored)) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
+    return next({ ...e, props: { ...e.props, output: { ...output, filePath: shownPath(output.filePath, cwd()) } } })
+  })
+
+  // The pane: the files edited, the latest first, each with its counts and a
+  // button that copies its path.
+  on('ui.render', { component: 'Pane', requestId: EDITS_PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const list = [...(await read($, files))].reverse()
+
+    return (
+      <Box flexDirection="column">
+        {list.length === 0 && <Text dimColor>No files edited yet.</Text>}
+        {list.map(one => (
+          <Box key={`file-${one.path}`} flexDirection="row">
+            <Box flexGrow={1} flexShrink={1}>
+              <Text wrap="truncate-end">
+                {shownPath(one.path, cwd())}  x{one.edits}  +{one.added} -{one.removed}
+              </Text>
+            </Box>
+            <Button
+              key={`copy-${one.path}`}
+              label="Copy path"
+              onPress={async press => {
+                const copied = await $.ui.copy({ text: one.path, surface: press.surface })
+                $.ui.toast(copied.isCopied ? 'Path copied.' : 'Could not copy the path.')
+              }}
+            />
+          </Box>
+        ))}
+      </Box>
+    )
+  })
+}

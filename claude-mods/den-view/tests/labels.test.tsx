@@ -1,0 +1,175 @@
+import { expect, test } from 'claude-code/testing'
+
+import { labelFor, tagColor } from '../hooks/labels'
+import { clockTime } from '../hooks/times'
+
+test('each origin gets its label', async () => {
+  expect(labelFor({ kind: 'composer' })).toBe('You')
+  expect(labelFor({ kind: 'bridge' })).toBe('You')
+  expect(labelFor({ kind: 'peer' }, { name: 'Manager' })).toBe('Session: Manager')
+  expect(labelFor({ kind: 'peer-send-message' })).toBe('Message')
+  expect(labelFor({ kind: 'peer-send-message' }, { name: 'general-purpose' })).toBe('From: general-purpose')
+  expect(labelFor({ kind: 'task-notification' })).toBe('Notification')
+  expect(labelFor({ kind: 'scheduled-trigger' })).toBe('Timer')
+  expect(labelFor({ kind: 'plugin', name: 'notes' })).toBe('Mod: notes')
+  expect(labelFor({ kind: 'unclassified' })).toBeUndefined()
+})
+
+test('on another surface a row is passed on as the engine has it', async ($, on) => {
+  // Hooks the test registers sit beneath the plugin: this one sees the props
+  // the mod hands to next(e).
+  const seen: string[] = []
+  on('ui.render', { component: 'UserMessage' }, (_, e, next) => {
+    seen.push(e.props.text)
+    return next(e)
+  })
+  for (const origin of [{ kind: 'bridge' }, { kind: 'unclassified' }] as const) {
+    // Fable review 5: the phone and the desktop draw the engine's row.
+    const ui = await $.ui.mount({
+      plugin: 'den-view',
+      surface: 'mobile',
+      component: 'UserMessage',
+      props: { text: 'ok', origin, isExpanded: true },
+    })
+    expect(await ui.keepsBeneath()).toBe(true)
+    await ui.unmount()
+  }
+  expect(seen).toEqual(['ok', 'ok'])
+})
+
+test("the person's rows are framed on the terminal; another sender's row and the phone's drawing are not", async ($, on) => {
+  on('ui.render', { component: 'UserMessage' }, (_, e, next) => next(e))
+  const drawn = async (surface: 'terminal' | 'mobile', kind: 'composer' | 'peer') => {
+    const ui = await $.ui.mount({
+      plugin: 'den-view',
+      surface,
+      component: 'UserMessage',
+      props: { text: 'ok', origin: { kind }, isExpanded: true },
+    } as never)
+    const tree = await ui.drawn()
+    await ui.unmount()
+    return tree
+  }
+  expect(await drawn('terminal', 'composer')).toMatchObject({ type: 'Box', props: { borderStyle: 'round' } })
+  expect(await drawn('terminal', 'peer')).not.toMatchObject({ props: { borderStyle: 'round' } })
+  expect(await drawn('mobile', 'composer')).not.toMatchObject({ props: { borderStyle: 'round' } })
+})
+
+test("a row's label carries the time its message was stored; Claude's first block says who and when", async ($, on) => {
+  on('session.append', (_, e, next) => next(e))
+  on('clock.now', () => ({ value: Date.UTC(2026, 11, 4, 1, 2) }))
+  const seen: string[] = []
+  on('ui.render', { component: 'UserMessage' }, (_, e, next) => {
+    seen.push(e.props.text)
+    return next(e)
+  })
+  await $.session.append({
+    message: { type: 'user', role: 'user', content: [{ type: 'text', text: 'hello' }] },
+    door: 'prompt',
+    origin: { kind: 'human' },
+    uuid: 'u1',
+  } as never)
+  await $.session.append({
+    message: { type: 'assistant', role: 'assistant', content: [{ type: 'text', text: 'Hi there.' }] },
+    door: 'model',
+    origin: { kind: 'model', model: 'claude' },
+    uuid: 'a1',
+  } as never)
+  const at = clockTime(Date.UTC(2026, 11, 4, 1, 2))
+  const heads: Array<string | undefined> = []
+  for (const text of ['hello', 'never stored']) {
+    const ui = await $.ui.mount({
+      plugin: 'den-view',
+      surface: 'terminal',
+      component: 'UserMessage',
+      props: { text, origin: { kind: 'composer' }, isExpanded: true },
+    })
+    heads.push((await ui.find({ type: 'Text', text: /^You/ }))?.text)
+    await ui.unmount()
+  }
+  // The terminal frames the person's row: who and when at its top, the text as it was.
+  expect(heads).toEqual([`You ${at}`, 'You'])
+  expect(seen).toEqual(['hello', 'never stored'])
+  const row = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    props: { text: 'Hi there.', isFirstOfReply: true },
+  })
+  expect(await row.find({ type: 'Text', text: `Claude ${at}` })).toBeDefined()
+  await row.unmount()
+})
+
+test('a row time reads as a local date and minute', () => {
+  expect(clockTime(new Date(2026, 11, 4, 9, 5, 59).getTime())).toBe('2026-12-04 09:05')
+})
+
+test("another sender's row on the terminal gets its tag in the sender's color, the row drawn as it was", async ($, on) => {
+  const seen: string[] = []
+  on('ui.render', { component: 'UserMessage' }, (_, e, next) => {
+    seen.push(e.props.text)
+    return next(e)
+  })
+  const ui = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'UserMessage',
+    props: { text: 'ping', origin: { kind: 'peer' }, from: { name: 'den' }, isExpanded: true },
+  } as never)
+  expect(await ui.find({ type: 'Text', text: '[Session: den]' })).toMatchObject({ props: { color: 'magenta' } })
+  await ui.unmount()
+  expect(seen).toEqual(['ping'])
+
+  // Folded, the mod draws the row itself: the tag, then the text's first line.
+  const folded = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'UserMessage',
+    props: { text: '\nping\nmore', origin: { kind: 'peer' }, from: { name: 'den' }, isExpanded: false },
+  } as never)
+  expect(await folded.find({ type: 'Text', text: '[Session: den] ' })).toMatchObject({ props: { color: 'magenta' } })
+  expect(await folded.find({ type: 'Text', text: 'ping' })).toMatchObject({ props: { dimColor: true } })
+  await folded.unmount()
+  expect(seen).toEqual(['ping'])
+  expect([tagColor('task-notification'), tagColor('scheduled-trigger'), tagColor('unclassified')]).toEqual(['gray', 'cyan', undefined])
+})
+
+test("a command's output is framed on the terminal, dim, red when it failed", async ($, on) => {
+  on('ui.render', { component: 'CommandOutput' }, (_, e, next) => next(e))
+  for (const isErrored of [false, true]) {
+    const ui = await $.ui.mount({
+      plugin: 'den-view',
+      surface: 'terminal',
+      component: 'CommandOutput',
+      props: { command: 'context', args: 'all', text: 'Context usage', isErrored },
+    } as never)
+    expect(await ui.drawn()).toMatchObject(
+      isErrored
+        ? { type: 'Box', props: { borderStyle: 'round', borderColor: 'red' } }
+        : { type: 'Box', props: { borderStyle: 'round', borderDimColor: true } },
+    )
+    expect(await ui.keepsBeneath()).toBe(true)
+    await ui.unmount()
+  }
+})
+
+test('review A-mods-den-view-9: a text stored more than once gives its rows no time', async ($, on) => {
+  on('session.append', (_, e, next) => next(e))
+  on('clock.now', () => ({ value: Date.UTC(2026, 11, 4, 1, 2) }))
+  for (const uuid of ['u1', 'u2']) {
+    await $.session.append({
+      message: { type: 'user', role: 'user', content: [{ type: 'text', text: 'ok' }] },
+      door: 'prompt',
+      origin: { kind: 'human' },
+      uuid,
+    } as never)
+  }
+  const ui = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'UserMessage',
+    props: { text: 'ok', origin: { kind: 'composer' }, isExpanded: true },
+  })
+  expect(await ui.find({ type: 'Text', text: /^You$/ })).toBeDefined()
+  await ui.unmount()
+})

@@ -1,0 +1,123 @@
+import { expect, test } from 'claude-code/testing'
+
+import { countPatch, countResult, diffSource, editedPath, shownPath } from '../hooks/edits'
+
+test('the counts, the path and the summary line', async () => {
+  const patch = [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 3, lines: [' a', '-b', '+c', '+d'] }]
+  expect(countPatch(patch)).toEqual({ added: 2, removed: 1 })
+  expect(countPatch(undefined)).toEqual({ added: 0, removed: 0 })
+  expect(editedPath('Edit', { file_path: '/w/a.ts' })).toBe('/w/a.ts')
+  expect(editedPath('NotebookEdit', { notebook_path: '/w/n.ipynb' })).toBe('/w/n.ipynb')
+  expect(editedPath('Read', { file_path: '/w/a.ts' })).toBeUndefined()
+  expect(shownPath('/workspace/den/a.ts', '/workspace')).toBe('den/a.ts')
+  expect(shownPath('/etc/x', '/workspace')).toBe('/etc/x')
+  expect(shownPath('/tmp/claude-1/s/9/scratchpad/d.py', '/workspace')).toBe('…/scratchpad/d.py')
+  expect(diffSource([{ oldStart: 3, oldLines: 1, newStart: 3, newLines: 2, lines: ['-a', '+b', '+c'] }])).toBe('@@ -3,1 +3,2 @@\n-a\n+b\n+c')
+})
+
+const PANE = {
+  plugin: 'den-view',
+  component: 'Pane',
+  requestId: 'den-view-edits',
+  props: {
+    title: 'Edited files',
+    isFocused: false,
+    bodyColumns: 60,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 20 },
+    view: {},
+  },
+} as const
+
+const PATCH = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: ['-x', '+y', '+z'] }]
+
+test('each edit adds to its file in the pane, and a refused one does not', async ($, on) => {
+  on('clock.now', () => ({ value: 1_000 }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.list', () => ({ value: [] }))
+  on('command.register', () => ({ value: { command: 'view' } }))
+  on('tool.call', (_, e) =>
+    (e as { file_path?: string }).file_path === '/workspace/refused.ts'
+      ? { deny: 'no' }
+      : { result: { filePath: '/workspace/den/a.ts', structuredPatch: PATCH } },
+  )
+  await $.session.start({ cwd: '/workspace', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Edit', file_path: '/workspace/den/a.ts', old_string: 'x', new_string: 'y\nz' } as never)
+  await $.tool.call({ tool: 'Edit', file_path: '/workspace/den/a.ts', old_string: 'x', new_string: 'y\nz' } as never)
+  await $.tool.call({ tool: 'Edit', file_path: '/workspace/refused.ts', old_string: 'x', new_string: 'y' } as never)
+  await $.tool.call({ tool: 'Read', file_path: '/workspace/den/b.ts' } as never)
+
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await pane.find({ type: 'Text', text: /den\/a\.ts {2}x2 {2}\+4 -2/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /refused|b\.ts/ })).toBeUndefined()
+  await pane.unmount()
+})
+
+test('a finished edit draws as one frame, open or folded as the engine has the row; its result row draws nothing', async ($, on) => {
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.list', () => ({ value: [] }))
+  on('command.register', () => ({ value: { command: 'view' } }))
+  const inputs: unknown[] = []
+  on('ui.render', { component: 'ToolUse' }, (_, e, next) => {
+    inputs.push(e.props.input)
+    return next(e)
+  })
+  await $.session.start({ cwd: '/workspace', surface: 'terminal', isInteractive: true })
+  const row = (tool: string, input: unknown, output: unknown, isExpanded: boolean) => ({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'ToolUse',
+    requestId: `t-${tool}`,
+    props: { tool_use_id: `t-${tool}`, tool, input, isRunning: output === undefined, isErrored: false, isInterrupted: false, isExpanded, output },
+  }) as const
+  const open = await $.ui.mount(row('Edit', { file_path: '/workspace/den/a.ts' }, { filePath: '/workspace/den/a.ts', structuredPatch: PATCH }, true) as never)
+  expect(await open.drawn()).toMatchObject({ type: 'Box', props: { borderStyle: 'round' } })
+  expect(await open.find({ type: 'Text', text: /^Edit den\/a\.ts {2}\+2 -1$/ })).toBeDefined()
+  expect(await open.find({ type: 'Code' })).toMatchObject({ props: { format: 'diff' } })
+  expect(await open.find({ type: 'Button' })).toBeUndefined()
+  await open.unmount()
+  const folded = await $.ui.mount(row('Edit', { file_path: '/workspace/den/a.ts' }, { filePath: '/workspace/den/a.ts', structuredPatch: PATCH }, false) as never)
+  expect(await folded.find({ type: 'Code' })).toBeUndefined()
+  await folded.unmount()
+  const created = await $.ui.mount(
+    row('Write', { file_path: '/tmp/x/scratchpad/n.py' }, { type: 'create', filePath: '/tmp/x/scratchpad/n.py', content: Array.from({ length: 12 }, (_, i) => `l${i}`).join('\n') + '\n', structuredPatch: [] }, true) as never,
+  )
+  expect(await created.find({ type: 'Text', text: /^Write …\/scratchpad\/n\.py {2}\+12 -0 \(new file\)$/ })).toBeDefined()
+  expect(await created.find({ type: 'Text', text: /4 more lines/ })).toBeDefined()
+  await created.unmount()
+  // Running: the engine's row, the path made short.
+  const running = await $.ui.mount(row('Write', { file_path: '/workspace/b.md' }, undefined, true) as never)
+  await running.unmount()
+  expect(inputs).toEqual([{ file_path: 'b.md' }])
+  const result = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'ToolResult',
+    requestId: 't-Edit',
+    props: { tool_use_id: 't-Edit', tool: 'Edit', output: { filePath: '/workspace/den/a.ts' }, isErrored: false, isExpanded: false },
+  } as never)
+  expect(await result.find({ type: 'Text' })).toBeUndefined()
+  await result.unmount()
+})
+
+test('a file a Write created counts its content as added', () => {
+  expect(countResult({ type: 'create', content: 'a\nb\nc\n', structuredPatch: [] })).toEqual({ added: 3, removed: 0 })
+  expect(countResult({ type: 'update', content: 'a\n', structuredPatch: [] })).toEqual({ added: 0, removed: 0 })
+})
+
+test("a folded group of edits keeps the engine's fold", async ($, on) => {
+  const seen: boolean[] = []
+  on('ui.render', { component: 'ToolGroup' }, (_, e, next) => {
+    seen.push(e.props.isExpanded)
+    return next(e)
+  })
+  const call = (tool: string) => ({ tool_use_id: `c-${tool}`, tool, input: {}, isRunning: false, isErrored: false })
+  const ui = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    props: { calls: [call('Edit'), call('Write')], isActive: false, isExpanded: false },
+  } as never)
+  await ui.unmount()
+  expect(seen).toEqual([false])
+})
