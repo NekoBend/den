@@ -137,7 +137,7 @@ INSTALL_RUST
 ARG BUILD_JOBS=
 # One build arg per crate, so Renovate proposes each crate's update on its own.
 # renovate: datasource=crate depName=bat versioning=semver
-ARG BAT_VERSION=0.26.1
+ARG BAT_VERSION=0.27.0
 # renovate: datasource=crate depName=bottom versioning=semver
 ARG BOTTOM_VERSION=0.15.0
 # renovate: datasource=crate depName=du-dust versioning=semver
