@@ -67,6 +67,14 @@ test('each edit adds to its file in the pane, and a refused one does not', async
   const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await pane.find({ type: 'Text', text: /den\/a\.ts {2}x2 {2}\+4 -2/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /refused|b\.ts/ })).toBeUndefined()
+  // Diff opens the file's kept edits, newest first, each as a diff.
+  expect(await pane.find({ type: 'Code' })).toBeUndefined()
+  await pane.press({ key: 'diff-/workspace/den/a.ts' })
+  expect(await pane.find({ type: 'Code' })).toMatchObject({
+    props: { format: 'diff', source: '@@ -1,1 +1,2 @@\n-x\n+y\n+z' },
+  })
+  await pane.press({ key: 'diff-/workspace/den/a.ts' })
+  expect(await pane.find({ type: 'Code' })).toBeUndefined()
   await pane.unmount()
 })
 

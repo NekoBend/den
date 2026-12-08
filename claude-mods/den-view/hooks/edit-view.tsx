@@ -4,6 +4,7 @@ import type { EngineInterface, On } from 'claude-code'
 import type { EditedFile } from '../types'
 
 import { ruled } from './draw'
+import { clockTime } from './times'
 import { isFocus, recordWork } from './work'
 import { EDIT_TOOLS, countResult, countsText, diffSource, editedPath, shownPath } from './edits'
 
@@ -23,6 +24,31 @@ const FRAME_EDITS = true
 // frame. Off: it overrode the engine's own fold of the group (the owner
 // found the rows right once it was gone).
 const UNFOLD_EDIT_GROUPS = false
+// Each edit's diff, newest last, for the Edited files pane: the file, the
+// diff (a patch as a unified diff, a new file's lines as added ones), and
+// when. Kept small: the newest KEEP_DIFFS edits, each cut at DIFF_CHARS.
+export type EditDiff = { path: string; diff: string; at: number }
+const diffs = atom({ plugin: 'den-view', key: 'editDiffs' } as const, [], { shape: 'edit-diffs-1' })
+const KEEP_DIFFS = 100
+const DIFF_CHARS = 8000
+// The files whose diffs the person opened in the pane.
+const openDiffs = atom({ plugin: 'den-view', key: 'openDiffs' } as const, [], { shape: 'open-diffs-1' })
+
+// An edit's result as a unified diff: its patch, or a created file's lines
+// as one hunk of added lines.
+export function resultDiff(result: unknown): string {
+  const r = result as { structuredPatch?: unknown; type?: unknown; content?: unknown } | undefined
+  const patch = diffSource(r?.structuredPatch)
+  if (patch !== '') {
+    return patch
+  }
+  if (r?.type === 'create' && typeof r.content === 'string') {
+    const lines = r.content.replace(/\n$/, '').split('\n')
+    return [`@@ -0,0 +1,${lines.length} @@`, ...lines.map(line => `+${line}`)].join('\n')
+  }
+  return ''
+}
+
 // The lines a new file's Write shows.
 const WRITE_HEAD = 8
 
@@ -34,6 +60,7 @@ export async function snapshotFiles($: EngineInterface): Promise<EditedFile[]> {
 
 export async function resetFiles($: EngineInterface): Promise<void> {
   await update($, files, () => [])
+  await update($, diffs, () => [])
 }
 
 // After a restart, when the session holds no edited files yet.
@@ -77,6 +104,11 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     }
     const counts = countResult(ran.result)
     const at = await $.clock.now()
+    const diff = resultDiff(ran.result)
+    if (diff !== '') {
+      const cut = diff.length > DIFF_CHARS ? `${diff.slice(0, DIFF_CHARS)}\n…` : diff
+      await update($, diffs, list => [...list, { path, diff: cut, at }].slice(-KEEP_DIFFS))
+    }
     await update($, files, list => {
       const before = list.find(one => one.path === path)
       const rest = list.filter(one => one.path !== path)
@@ -159,7 +191,8 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
           <Text color="cyan" bold>
             {e.props.tool}
           </Text>{' '}
-          {short}{'  '}
+          {short}
+          {'  '}
           <Text color="cyan" bold>
             {countsText(counts)}
           </Text>
@@ -169,11 +202,7 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
           (created ? (
             <Box flexDirection="column">
               <Code source={lines.slice(0, WRITE_HEAD).join('\n')} path={path} startLine={1} />
-              {lines.length > WRITE_HEAD && (
-                <Text dimColor>
-                  … {lines.length - WRITE_HEAD} more lines in the file
-                </Text>
-              )}
+              {lines.length > WRITE_HEAD && <Text dimColor>… {lines.length - WRITE_HEAD} more lines in the file</Text>}
             </Box>
           ) : (
             <Code source={diffSource(output.structuredPatch)} path={path} format="diff" />
@@ -222,27 +251,59 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // The pane: the files edited, the latest first, each with its counts and a
   // button that copies its path.
   on('ui.render', { component: 'Pane', requestId: EDITS_PANE }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { Box, Button, Code, Text } = $.ui.resolve(e)
     const list = [...(await read($, files))].reverse()
+    const kept = await read($, diffs)
+    const opened = await read($, openDiffs)
 
     return (
       <Box flexDirection="column">
         {list.length === 0 && <Text dimColor>No files edited yet.</Text>}
         {list.map(one => (
-          <Box key={`file-${one.path}`} flexDirection="row">
-            <Box flexGrow={1} flexShrink={1}>
-              <Text wrap="truncate-end">
-                {shownPath(one.path, cwd())}  x{one.edits}  +{one.added} -{one.removed}
-              </Text>
+          <Box key={`file-${one.path}`} flexDirection="column">
+            <Box flexDirection="row">
+              <Box flexGrow={1} flexShrink={1}>
+                <Text wrap="truncate-end">
+                  {`${shownPath(one.path, cwd())}  x${one.edits}  +${one.added} -${one.removed}`}
+                </Text>
+              </Box>
+              <Button
+                key={`diff-${one.path}`}
+                label={opened.includes(one.path) ? 'Hide diff' : 'Diff'}
+                onPress={() =>
+                  update($, openDiffs, now =>
+                    now.includes(one.path) ? now.filter(p => p !== one.path) : [...now, one.path].slice(-KEEP_DIFFS),
+                  )
+                }
+              />
+              <Text> </Text>
+              <Button
+                key={`copy-${one.path}`}
+                label="Copy path"
+                onPress={async press => {
+                  const copied = await $.ui.copy({ text: one.path, surface: press.surface })
+                  $.ui.toast(copied.isCopied ? 'Path copied.' : 'Could not copy the path.')
+                }}
+              />
             </Box>
-            <Button
-              key={`copy-${one.path}`}
-              label="Copy path"
-              onPress={async press => {
-                const copied = await $.ui.copy({ text: one.path, surface: press.surface })
-                $.ui.toast(copied.isCopied ? 'Path copied.' : 'Could not copy the path.')
-              }}
-            />
+            {/* Opened: each of the file's kept edits, newest first, as a diff. */}
+            {opened.includes(one.path) && (
+              <Box flexDirection="column" paddingLeft={2}>
+                {kept.filter(d => d.path === one.path).length === 0 && (
+                  <Text dimColor>No diff kept for this file.</Text>
+                )}
+                {[...kept]
+                  .map((d, i) => ({ ...d, i }))
+                  .filter(d => d.path === one.path)
+                  .reverse()
+                  .map(d => (
+                    <Box key={`d-${d.i}`} flexDirection="column" marginBottom={1}>
+                      <Text dimColor>{clockTime(d.at).slice(11)}</Text>
+                      <Code source={d.diff} path={d.path} format="diff" />
+                    </Box>
+                  ))}
+              </Box>
+            )}
           </Box>
         ))}
       </Box>
