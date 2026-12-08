@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { contextLine, shortTokens } from '../hooks/context'
+import { contextLine, shortTokens, statusLine } from '../hooks/context'
 
 test('tokens and the status line read short', () => {
   expect([shortTokens(840), shortTokens(84_400), shortTokens(1_234_567)]).toEqual(['840', '84k', '1.2M'])
@@ -64,4 +64,22 @@ test('the pane draws the fill and each category in use', async ($, on) => {
   expect(await pane.find({ type: 'Text', text: /^\s*30k\s+15%$/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /CLAUDE\.md/ })).toBeDefined()
   await pane.unmount()
+})
+
+test('the status line carries the model and the effort of the last turn, then the context fill', async ($, on) => {
+  const lines: Array<string | undefined> = []
+  on('ui.status', (_, e) => {
+    lines.push(e.text)
+    return { value: undefined }
+  })
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  on('session.model', () => ({ value: 'Opus 5.5' }))
+  on('classic.Stop', () => ({}))
+  await $.session.measure({ context: { tokens: 57_000, window: 1_000_000, percent: 6 }, rateLimits: [], changed: ['context'] })
+  await $.classic.Stop({ stop_hook_active: false, effort: { level: 'high' } } as never)
+  // A subagent's turn end changes nothing.
+  await $.classic.Stop({ stop_hook_active: false, agent_id: 'a1', effort: { level: 'low' } } as never)
+  expect(lines).toEqual(['Context 6% (57k / 1.0M)', 'Opus 5.5 · high · Context 6% (57k / 1.0M)'])
+  expect(statusLine('Opus 5.5', undefined, null)).toBe('Opus 5.5')
+  expect(statusLine(undefined, undefined, null)).toBeUndefined()
 })

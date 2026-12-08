@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { On } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 
 export const CONTEXT_PANE = 'den-view-context'
 export const CONTEXT_TITLE = 'Context'
@@ -8,6 +8,32 @@ export const CONTEXT_TITLE = 'Context'
 const fill = atom({ plugin: 'den-view', key: 'contextFill' } as const, null, {
   shape: 'context-fill-1',
 })
+
+// The model and effort the main loop last ran at: the model as /model shows
+// it, the effort level the engine's Stop hook reported for the turn (absent
+// on a model without effort, and before the first turn ends).
+const look = atom({ plugin: 'den-view', key: 'sessionLook' } as const, null, {
+  shape: 'session-look-1',
+})
+
+// The status line: the model and effort, then the context fill, each part
+// left out until it is known: "Opus 5.5 · high · Context 42% (84k / 200k)".
+export function statusLine(
+  model: string | undefined,
+  effort: string | undefined,
+  context: { tokens?: number; window: number; percent?: number } | null,
+): string | undefined {
+  const parts = [model, effort, context ? contextLine(context) : undefined].filter(
+    (part): part is string => part !== undefined && part !== '',
+  )
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
+// Draws the status line from what is known now.
+async function showStatus($: EngineInterface): Promise<void> {
+  const known = await read($, look)
+  $.ui.status(statusLine(known?.model, known?.effort, await read($, fill)))
+}
 
 // Tokens as the status line reads them: 840, 84k, 1.2M.
 export function shortTokens(n: number): string {
@@ -25,20 +51,38 @@ export function contextLine(context: { tokens?: number; window: number; percent?
   return `Context ${context.percent}% (${shortTokens(context.tokens)} / ${shortTokens(context.window)})`
 }
 
-// How full the context window is: a status line under the prompt that
-// follows each measurement, and a pane with the window broken down as
+// How full the context window is: a status line under the prompt (with the
+// model and effort) that follows each measurement, and a pane with the window broken down as
 // /context breaks it (estimated locally: no request is sent).
 export function registerContext(on: On): void {
   on('session.measure', async ($, e, next) => {
     const measured = await next(e)
     if (e.changed.includes('context')) {
       const { tokens, window, percent } = e.context
-      $.ui.status(contextLine(e.context))
       await update($, fill, () =>
         tokens === undefined || percent === undefined ? null : { tokens, window, percent },
       )
+      await showStatus($)
     }
     return measured
+  })
+
+  // Each main-loop turn's end: the model the session runs and the effort the
+  // engine reported for the turn, kept on the status line (a /model or
+  // /effort change shows from the next turn's end).
+  on('classic.Stop', async ($, e, next) => {
+    const done = await next(e)
+    if (e.agent_id === undefined) {
+      try {
+        const model = await $.session.model()
+        const effort = e.effort?.level
+        await update($, look, () => ({ model, ...(effort === undefined ? {} : { effort }) }))
+        await showStatus($)
+      } catch {
+        // No model to read: the status line keeps what it had.
+      }
+    }
+    return done
   })
 
   on('ui.render', { component: 'Pane', requestId: CONTEXT_PANE }, async ($, e) => {
