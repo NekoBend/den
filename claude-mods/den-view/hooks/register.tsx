@@ -6,6 +6,7 @@ import { ensureSession, registerPersist } from './persist'
 import { loadTimes } from './times'
 import { EDITS_PANE, EDITS_TITLE, registerEdits } from './edit-view'
 import { MESSAGES_PANE, MESSAGES_TITLE, markInboxSeen, registerMessages } from './messages'
+import { HOME_PANE, HOME_TITLE, WORK_PANE, WORK_TITLE, registerWork } from './work'
 import { registerLabels } from './labels'
 
 const PLUGIN = 'den-view'
@@ -17,8 +18,11 @@ const PANES: Record<string, { id: string; title: string }> = {
   edits: { id: EDITS_PANE, title: EDITS_TITLE },
   context: { id: CONTEXT_PANE, title: CONTEXT_TITLE },
   messages: { id: MESSAGES_PANE, title: MESSAGES_TITLE },
+  work: { id: WORK_PANE, title: WORK_TITLE },
+  home: { id: HOME_PANE, title: HOME_TITLE },
+  '': { id: HOME_PANE, title: HOME_TITLE },
 }
-export const USAGE = `/${COMMAND} decides: the open DECIDE: items; /${COMMAND} edits: the files this session edited; /${COMMAND} context: how full the context window is; /${COMMAND} messages: what other sessions, notifications and timers sent.`
+export const USAGE = `/${COMMAND} decides: the open DECIDE: items; /${COMMAND} edits: the files this session edited; /${COMMAND} context: how full the context window is; /${COMMAND} messages: what other sessions, notifications and timers sent; /${COMMAND} work: the tool calls; /${COMMAND} alone: every pane and the focus switch.`
 
 // Registers /NAME unless a command of that name comes from elsewhere (a
 // built-in, a skill, another plugin): then it says so and leaves it alone.
@@ -30,8 +34,8 @@ async function registerOwn($: EngineInterface, name: string): Promise<void> {
   }
   await $.command.register({
     name,
-    description: 'Open a den-view pane: decides, edits, context or messages',
-    argumentHint: 'decides | edits | context | messages',
+    description: 'Open den-view: the home pane, or decides, edits, context, messages, work',
+    argumentHint: '[decides | edits | context | messages | work]',
   })
 }
 
@@ -68,5 +72,6 @@ export const register: Register = on => {
   registerEdits(on, () => cwd)
   registerContext(on)
   registerMessages(on)
+  registerWork(on)
   registerPersist(on)
 }

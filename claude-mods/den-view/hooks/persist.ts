@@ -5,6 +5,7 @@ import type { EditedFile } from '../types'
 
 import { resetDecides, restoreDecides, snapshotDecides } from './decides'
 import { resetInbox } from './messages'
+import { resetWork } from './work'
 import type { DecidesSnapshot } from './decides'
 import { resetFiles, restoreFiles, snapshotFiles } from './edit-view'
 import {
@@ -149,6 +150,7 @@ export async function ensureSession($: EngineInterface): Promise<void> {
   await resetTurnEnds($)
   await resetFiles($)
   await resetInbox($)
+  await resetWork($)
   await restoreSession($, id)
   await update($, loadedSession, () => id)
 }
@@ -173,6 +175,7 @@ export function registerPersist(on: On): void {
       await resetTurnEnds($)
       await resetFiles($)
       await resetInbox($)
+      await resetWork($)
       await update($, loadedSession, () => null)
     }
     return next(e)

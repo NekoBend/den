@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 
 import { countPatch, countResult, diffSource, editedPath, shownPath } from '../hooks/edits'
+import { runTime } from '../hooks/work'
 
 test('the counts, the path and the summary line', async () => {
   const patch = [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 3, lines: [' a', '-b', '+c', '+d'] }]
@@ -29,6 +31,21 @@ const PANE = {
   },
 } as const
 
+
+// Focus mode (on from the start) leaves tool rows out of the transcript;
+// the tests of how those rows draw switch it off as the home pane does.
+async function focusOff($: Engine): Promise<void> {
+  const home = await $.ui.mount({
+    plugin: 'den-view',
+    component: 'Pane',
+    requestId: 'den-view-home',
+    surface: 'terminal',
+    props: { title: 'den-view', isFocused: false, bodyColumns: 80 },
+  } as never)
+  await home.press({ key: 'home-focus' })
+  await home.unmount()
+}
+
 const PATCH = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: ['-x', '+y', '+z'] }]
 
 test('each edit adds to its file in the pane, and a refused one does not', async ($, on) => {
@@ -54,6 +71,7 @@ test('each edit adds to its file in the pane, and a refused one does not', async
 })
 
 test('a finished edit draws as one frame, open or folded as the engine has the row; its result row draws nothing', async ($, on) => {
+  on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.list', () => ({ value: [] }))
   on('command.register', () => ({ value: { command: 'view' } }))
@@ -62,6 +80,7 @@ test('a finished edit draws as one frame, open or folded as the engine has the r
     inputs.push(e.props.input)
     return next(e)
   })
+  await focusOff($)
   await $.session.start({ cwd: '/workspace', surface: 'terminal', isInteractive: true })
   const row = (tool: string, input: unknown, output: unknown, isExpanded: boolean) => ({
     plugin: 'den-view',
@@ -107,12 +126,14 @@ test('a file a Write created counts its content as added', () => {
 })
 
 test("a folded group of edits keeps the engine's fold", async ($, on) => {
+  on('ui.open', () => ({ value: { isPlaced: true } }))
   const seen: boolean[] = []
   on('ui.render', { component: 'ToolGroup' }, (_, e, next) => {
     seen.push(e.props.isExpanded)
     return next(e)
   })
   const call = (tool: string) => ({ tool_use_id: `c-${tool}`, tool, input: {}, isRunning: false, isErrored: false })
+  await focusOff($)
   const ui = await $.ui.mount({
     plugin: 'den-view',
     surface: 'terminal',
@@ -124,6 +145,7 @@ test("a folded group of edits keeps the engine's fold", async ($, on) => {
 })
 
 test("a command's row is ruled in the shell color; an agent's row, whose result is a row of its own, is the engine's", async ($, on) => {
+  on('ui.open', () => ({ value: { isPlaced: true } }))
   const row = (tool: string, input: unknown, output: unknown, isErrored = false) =>
     ({
       plugin: 'den-view',
@@ -132,6 +154,7 @@ test("a command's row is ruled in the shell color; an agent's row, whose result 
       requestId: `t-${tool}`,
       props: { tool_use_id: `t-${tool}`, tool, input, isRunning: false, isErrored, isInterrupted: false, isExpanded: true, output },
     }) as const
+  await focusOff($)
   for (const [isErrored, color] of [[false, 'bashBorder'], [true, 'red']] as const) {
     const bash = await $.ui.mount(row('Bash', { command: 'ls' }, { stdout: '' }, isErrored) as never)
     expect(await bash.find({ type: 'Text', text: /^╰─+╯$/ })).toMatchObject({ props: { color } })
@@ -144,4 +167,31 @@ test("a command's row is ruled in the shell color; an agent's row, whose result 
     expect(await other.keepsBeneath()).toBe(true)
     await other.unmount()
   }
+})
+
+test('every finished call goes to the work pane with its run time; focus leaves tool rows out of the transcript', async ($, on) => {
+  let now = 1_000
+  on('clock.now', () => ({ value: (now += 1_200) }))
+  on('tool.call', () => ({ result: { stdout: '' } }))
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', command: 'sleep 1' } as never)
+  const pane = await $.ui.mount({
+    plugin: 'den-view',
+    component: 'Pane',
+    requestId: 'den-view-work',
+    surface: 'terminal',
+    props: { title: 'Work', isFocused: false, bodyColumns: 80 },
+  } as never)
+  expect(await pane.find({ type: 'Text', text: /Bash 1\.2s sleep 1$/ })).toBeDefined()
+  await pane.unmount()
+  // Focus is on from the start: a finished tool row draws nothing.
+  const row = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'ToolUse',
+    requestId: 't-b1',
+    props: { tool_use_id: 'b1', tool: 'Bash', input: { command: 'sleep 1' }, isRunning: false, isErrored: false, isInterrupted: false, isExpanded: true, output: { stdout: '' } },
+  } as never)
+  expect(await row.find({ type: 'Text' })).toBeUndefined()
+  await row.unmount()
+  expect([runTime(120), runTime(3_400), runTime(125_000)]).toEqual(['120ms', '3.4s', '2m 5s'])
 })

@@ -119,6 +119,11 @@ export type DecidesSnapshot = {
   decisions?: Decision[]
 }
 
+// How many items are open, for the home pane.
+export async function openCount($: EngineInterface): Promise<number> {
+  return (await read($, items)).filter(one => !one.isDone).length
+}
+
 // Empties the items, choices, answers, folds and history: the session they
 // belonged to has ended in this process (a /clear or a resume).
 export async function resetDecides($: EngineInterface): Promise<void> {
@@ -279,7 +284,7 @@ export function registerDecides(on: On): void {
     // The reply that ended its turn carries the turn's length and end, in
     // place of the engine's line for it.
     const ended = e.props.isFirstOfReply ? await turnEndOf($, e.props.text) : undefined
-    const endText = ended === undefined ? '' : ` · ${shortDuration(ended.durationMs)} · done ${clockTime(ended.at).slice(11)}`
+    const endText = ended === undefined ? '' : ` ── ${shortDuration(ended.durationMs)} · done ${clockTime(ended.at).slice(11)}`
     // Between rules, no side lines, so a copied reply carries no border; the
     // first block's rule says who and when.
     const head = e.props.isFirstOfReply ? `Claude${at === undefined ? '' : ` ${at}`}${endText}` : undefined

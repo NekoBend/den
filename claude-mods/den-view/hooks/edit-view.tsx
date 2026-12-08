@@ -4,6 +4,7 @@ import type { EngineInterface, On } from 'claude-code'
 import type { EditedFile } from '../types'
 
 import { ruled } from './draw'
+import { isFocus, recordWork } from './work'
 import { EDIT_TOOLS, countResult, countsText, diffSource, editedPath, shownPath } from './edits'
 
 export const EDITS_PANE = 'den-view-edits'
@@ -42,11 +43,33 @@ export async function restoreFiles($: EngineInterface, saved: EditedFile[]): Pro
   }
 }
 
+// How many files the session edited, for the home pane.
+export async function editedCount($: EngineInterface): Promise<number> {
+  return (await read($, files)).length
+}
+
 export function registerEdits(on: On, cwd: () => string | undefined): void {
   // After each edit of the main conversation's or a subagent's: the file, how
   // many edits, and the lines added and removed, as the tool's patch says.
   on('tool.call', async ($, e, next) => {
+    let startedAt: number | undefined
+    try {
+      startedAt = await $.clock.now()
+    } catch {
+      // No clock: the call goes without its run time.
+    }
     const ran = await next(e)
+    // Every finished call goes to the work pane's log, with its run time.
+    if (ran.deny === undefined) {
+      await recordWork($, {
+        tool: e.tool,
+        id: e.tool_use_id ?? '',
+        args: e as unknown as Record<string, unknown>,
+        isError: ran.isError === true,
+        isAgent: e.agentId !== undefined,
+        ...(startedAt === undefined ? {} : { startedAt }),
+      })
+    }
     // The tool's own arguments sit on the event beside its envelope.
     const path = editedPath(e.tool, e)
     if (path === undefined || ran.deny !== undefined || ran.isError) {
@@ -85,6 +108,11 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     FRAME_EDITS && surface === 'terminal' && !isErrored
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    // Focus: the row is in the work pane, not the transcript (ctrl+o shows it).
+    if (e.surface === 'terminal' && !e.props.isRunning && (await isFocus($))) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     const key = EDIT_TOOLS[e.props.tool]
     const path = editedPath(e.props.tool, e.props.input)
     if (path === undefined || key === undefined) {
@@ -158,7 +186,12 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // +1 -1): on the terminal, a group of edits alone unfolds where it is, so
   // each edit draws as its own framed row. A group that also reads, searches
   // or runs commands stays one line.
-  on('ui.render', { component: 'ToolGroup' }, ($, e, next) => {
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    // Focus: a finished group's line is in the work pane too.
+    if (e.surface === 'terminal' && !e.props.isActive && !e.props.isExpanded && (await isFocus($))) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     const calls = e.props.calls
     const isEditsOnly = calls.length > 0 && calls.every(call => EDIT_TOOLS[call.tool] !== undefined)
     // Off for now (UNFOLD_EDIT_GROUPS): the engine's own fold of the group stands.
@@ -171,6 +204,10 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // The result row under an edit, where the terminal draws one apart: nothing
   // where its ToolUse drew the frame, else the engine's, the path made short.
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
+    if (e.surface === 'terminal' && !e.props.isExpanded && (await isFocus($))) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     const output = e.props.output as { filePath?: unknown } | undefined
     if (EDIT_TOOLS[e.props.tool] === undefined || typeof output?.filePath !== 'string' || e.surface !== 'terminal') {
       return next(e)

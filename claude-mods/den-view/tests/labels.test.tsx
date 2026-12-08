@@ -193,7 +193,7 @@ test("the reply that ended a turn carries the turn's length and end; the engine'
     component: 'AssistantMessage',
     props: { text: 'All done.', isFirstOfReply: true },
   })
-  expect(await reply.find({ type: 'Text', text: /^╭── Claude .*· 2s · done 01:36 ─+╮$/ })).toBeDefined()
+  expect(await reply.find({ type: 'Text', text: /^╭── Claude 2026-\d\d-\d\d \d\d:\d\d ── 2s · done 01:36 ─+╮$|^╭── Claude ── 2s · done 01:36 ─+╮$/ })).toBeDefined()
   await reply.unmount()
   const line = (durationMs: number, extra = {}) =>
     $.ui.mount({
