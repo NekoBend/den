@@ -406,13 +406,22 @@ export function registerDecides(on: On): void {
         : []),
     ]
 
-    // One line: the text takes the room the buttons leave and is cut with an
-    // ellipsis by the surface, which counts wide characters as two cells.
+    // Two lines, each cut with an ellipsis by the surface (which counts wide
+    // characters as two cells): the status and the buttons, then the open
+    // items and the messages, when there are any.
+    const hasNews = unseen > 0 || open.length > 0
     return (
-      <Box flexDirection="row">
-        <Box flexGrow={1} flexShrink={1}>
+      <Box flexDirection="column">
+        <Box flexDirection="row">
+          <Box flexGrow={1} flexShrink={1}>
+            <Text dimColor wrap="truncate-end">
+              {status ?? ''}
+            </Text>
+          </Box>
+          {buttons.flatMap((button, i) => (i === 0 ? [button] : [<Text key={`gap-${i}`}> </Text>, button]))}
+        </Box>
+        {hasNews && (
           <Text wrap="truncate-end">
-            {status !== undefined && <Text dimColor>{status}  </Text>}
             {unseen > 0 && <Text color="magenta">Messages: {unseen} </Text>}
             {open.length > 0 && <Text color="yellow">{openLine(open.length - needed, needed)}</Text>}
             {newest && (
@@ -425,8 +434,7 @@ export function registerDecides(on: On): void {
               </Text>
             )}
           </Text>
-        </Box>
-        {buttons.flatMap((button, i) => (i === 0 ? [button] : [<Text key={`gap-${i}`}> </Text>, button]))}
+        )}
       </Box>
     )
   })

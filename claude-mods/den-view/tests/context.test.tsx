@@ -25,7 +25,7 @@ test('each context measurement shows in the band; the status line is no longer p
   await $.session.measure({ context: { tokens: 84_400, window: 200_000, percent: 42 }, rateLimits: [], changed: ['context'] })
   await $.session.measure({ context: { window: 200_000 }, rateLimits: [], changed: ['cost'] })
   const band = await $.ui.mount(BAND as never)
-  expect(await band.find({ type: 'Text', text: /^Context 42% \(84k \/ 200k\) {2}/ })).toBeDefined()
+  expect(await band.find({ type: 'Text', text: /^Context 42% \(84k \/ 200k\)$/ })).toBeDefined()
   expect(await band.find({ key: 'home' })).toBeDefined()
   await band.unmount()
   expect(lines).toEqual([])
@@ -86,7 +86,7 @@ test('the band carries the model and the effort of the last turn, then the conte
   // A subagent's turn end changes nothing.
   await $.classic.Stop({ stop_hook_active: false, agent_id: 'a1', effort: { level: 'low' } } as never)
   const band = await $.ui.mount(BAND as never)
-  expect(await band.find({ type: 'Text', text: /^Opus 5\.5 · high · Context 6% \(57k \/ 1\.0M\) {2}/ })).toBeDefined()
+  expect(await band.find({ type: 'Text', text: /^Opus 5\.5 · high · Context 6% \(57k \/ 1\.0M\)$/ })).toBeDefined()
   await band.unmount()
   expect(statusLine('Opus 5.5', undefined, null)).toBe('Opus 5.5')
   expect(statusLine(undefined, undefined, null)).toBeUndefined()
