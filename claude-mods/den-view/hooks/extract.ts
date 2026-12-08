@@ -324,19 +324,19 @@ export function spacedLabels(text: string): string {
   return out.join('\n')
 }
 
-// The colors of the labels in Claude's replies, one hue each. Given as
-// #rrggbb, not names: a name is the terminal's own palette entry, which
-// tmux and many themes draw close to its neighbours (UNCERTAIN and NEEDED
-// were both magenta); a value keeps its hue, and a terminal that cannot
-// show it (tmux without truecolor) draws the nearest of its 256.
+// The colors of the labels in Claude's replies, one hue each. Each is a
+// color the xterm 256-color table holds as it is (the number after it), so
+// tmux or a terminal without truecolor draws it unchanged rather than
+// rounding it onto a neighbour (a named color is the terminal's own palette
+// entry, and UNCERTAIN and NEEDED were once both magenta).
 export const LABEL_COLORS: Record<string, string> = {
-  OBSERVED: '#3fb950',
-  ASSUMED: '#d29922',
-  DECIDE: '#39c5cf',
-  DISAGREE: '#f85149',
-  UNCERTAIN: '#a371f7',
-  KNOWN: '#58a6ff',
-  NEEDED: '#ff7eb6',
+  OBSERVED: '#5fd75f', // 77, green
+  ASSUMED: '#d7af00', // 178, amber
+  DECIDE: '#00d7d7', // 44, cyan
+  DISAGREE: '#ff5f5f', // 203, red
+  UNCERTAIN: '#af87ff', // 141, purple
+  KNOWN: '#5fafff', // 75, blue
+  NEEDED: '#ff87d7', // 212, pink
 }
 const LABEL_LINE = /^\s*(OBSERVED|ASSUMED|DECIDE|DISAGREE|UNCERTAIN|KNOWN|NEEDED):[ \t]?(.*)$/
 

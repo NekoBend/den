@@ -339,8 +339,9 @@ export function registerDecides(on: On): void {
       }
       // Folded from the start, open or done: the pane holds the items.
       const isFolded = folded.find(one => one.id === item.id)?.isFolded ?? true
+      // Indented as the engine indents a reply, as the labeled paragraphs are.
       drawn.push(
-        <Box key={`part-${i}`} flexDirection="column">
+        <Box key={`part-${i}`} flexDirection="column" paddingLeft={2}>
           <Box flexDirection="row">
             <Box flexGrow={1} flexShrink={1}>
               <Text wrap="truncate-end">

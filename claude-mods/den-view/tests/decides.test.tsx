@@ -547,7 +547,10 @@ test('labeled paragraphs in a reply are drawn with the label colored, the prose 
   // Each label its own hue, given as a value tmux keeps apart.
   const hues = Object.values(LABEL_COLORS)
   expect(new Set(hues).size).toBe(hues.length)
-  expect(hues.every(hue => /^#[0-9a-f]{6}$/.test(hue))).toBe(true)
+  // Each one a color of the xterm 256-color cube (channels 0, 95, 135, 175,
+  // 215, 255), so a 256-color terminal draws it unchanged.
+  const cube = new Set(['00', '5f', '87', 'af', 'd7', 'ff'])
+  expect(hues.every(hue => /^#([0-9a-f]{2}){3}$/.test(hue) && [1, 3, 5].every(i => cube.has(hue.slice(i, i + 2))))).toBe(true)
   expect(await row.find({ type: 'Markdown', text: 'it is 3 (a.py:4).' })).toBeDefined()
   expect(await row.find({ type: 'Markdown', text: '- y' })).toBeDefined()
   await row.unmount()
