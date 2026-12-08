@@ -88,15 +88,16 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     const key = EDIT_TOOLS[e.props.tool]
     const path = editedPath(e.props.tool, e.props.input)
     if (path === undefined || key === undefined) {
-      // Another tool's row (a command, a search, an agent): on the terminal
-      // between rules, Bash in the theme's shell color, the rest dim, red
-      // when it failed; the engine draws the row between them.
-      if (e.surface !== 'terminal') {
+      // A command's row: on the terminal between rules in the theme's shell
+      // color (red when it failed), its output drawn inside by the engine.
+      // Other tools (an agent, a read, a search) are left as the engine draws
+      // them: some draw their result as a row of its own, which the rules
+      // could not take in (an Agent's frame closed above its result).
+      if (e.surface !== 'terminal' || e.props.tool !== 'Bash') {
         return next(e)
       }
       const { Box, Text } = $.ui.resolve(e)
-      const color = e.props.isErrored ? 'red' : e.props.tool === 'Bash' ? 'bashBorder' : undefined
-      const look = { columns: e.viewport?.columns, ...(color === undefined ? {} : { color }) }
+      const look = { columns: e.viewport?.columns, color: e.props.isErrored ? 'red' : 'bashBorder' }
       return ruled({ Box, Text }, look, await next(e))
     }
     const short = shownPath(path, cwd())

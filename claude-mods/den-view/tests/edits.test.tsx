@@ -122,3 +122,26 @@ test("a folded group of edits keeps the engine's fold", async ($, on) => {
   await ui.unmount()
   expect(seen).toEqual([false])
 })
+
+test("a command's row is ruled in the shell color; an agent's row, whose result is a row of its own, is the engine's", async ($, on) => {
+  const row = (tool: string, input: unknown, output: unknown, isErrored = false) =>
+    ({
+      plugin: 'den-view',
+      surface: 'terminal',
+      component: 'ToolUse',
+      requestId: `t-${tool}`,
+      props: { tool_use_id: `t-${tool}`, tool, input, isRunning: false, isErrored, isInterrupted: false, isExpanded: true, output },
+    }) as const
+  for (const [isErrored, color] of [[false, 'bashBorder'], [true, 'red']] as const) {
+    const bash = await $.ui.mount(row('Bash', { command: 'ls' }, { stdout: '' }, isErrored) as never)
+    expect(await bash.find({ type: 'Text', text: /^╰─+╯$/ })).toMatchObject({ props: { color } })
+    expect(await bash.keepsBeneath()).toBe(true)
+    await bash.unmount()
+  }
+  for (const tool of ['Agent', 'Read', 'Grep']) {
+    const other = await $.ui.mount(row(tool, {}, {}) as never)
+    expect(await other.find({ type: 'Text', text: /^╰─+╯$/ })).toBeUndefined()
+    expect(await other.keepsBeneath()).toBe(true)
+    await other.unmount()
+  }
+})
