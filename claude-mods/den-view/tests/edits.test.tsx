@@ -3,6 +3,7 @@ import type { Engine } from 'claude-code/testing'
 
 import { countPatch, countResult, diffSource, editedPath, shownPath } from '../hooks/edits'
 import { runTime } from '../hooks/work'
+import { DIFF_COLORS } from '../hooks/draw'
 
 test('the counts, the path and the summary line', async () => {
   const patch = [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 3, lines: [' a', '-b', '+c', '+d'] }]
@@ -67,14 +68,16 @@ test('each edit adds to its file in the pane, and a refused one does not', async
   const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await pane.find({ type: 'Text', text: /den\/a\.ts {2}x2 {2}\+4 -2/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /refused|b\.ts/ })).toBeUndefined()
-  // Diff opens the file's kept edits, newest first, each as a diff.
+  // Diff opens the file's kept edits, newest first, each a diff drawn line by
+  // line with its + and - kept, colored on the text alone.
+  expect(await pane.find({ type: 'Text', text: /^\+y$/ })).toBeUndefined()
+  await pane.press({ key: 'diff-/workspace/den/a.ts' })
+  expect(await pane.find({ type: 'Text', text: /^@@ -1,1 \+1,2 @@$/ })).toMatchObject({ props: { color: DIFF_COLORS.hunk } })
+  expect(await pane.find({ type: 'Text', text: /^-x$/ })).toMatchObject({ props: { color: DIFF_COLORS.removed } })
+  expect(await pane.find({ type: 'Text', text: /^\+y$/ })).toMatchObject({ props: { color: DIFF_COLORS.added } })
   expect(await pane.find({ type: 'Code' })).toBeUndefined()
   await pane.press({ key: 'diff-/workspace/den/a.ts' })
-  expect(await pane.find({ type: 'Code' })).toMatchObject({
-    props: { format: 'diff', source: '@@ -1,1 +1,2 @@\n-x\n+y\n+z' },
-  })
-  await pane.press({ key: 'diff-/workspace/den/a.ts' })
-  expect(await pane.find({ type: 'Code' })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /^\+y$/ })).toBeUndefined()
   await pane.unmount()
 })
 
@@ -101,11 +104,12 @@ test('a finished edit draws as one frame, open or folded as the engine has the r
   expect(await open.find({ type: 'Text', text: /^╰─+╯$/ })).toMatchObject({ props: { color: 'cyan' } })
   expect(JSON.stringify(await open.drawn())).not.toMatch(/borderStyle/)
   expect(await open.find({ type: 'Text', text: /^Edit den\/a\.ts {2}\+2 -1$/ })).toBeDefined()
-  expect(await open.find({ type: 'Code' })).toMatchObject({ props: { format: 'diff' } })
+  expect(await open.find({ type: 'Text', text: /^\+y$/ })).toMatchObject({ props: { color: DIFF_COLORS.added } })
+  expect(await open.find({ type: 'Code' })).toBeUndefined()
   expect(await open.find({ type: 'Button' })).toBeUndefined()
   await open.unmount()
   const folded = await $.ui.mount(row('Edit', { file_path: '/workspace/den/a.ts' }, { filePath: '/workspace/den/a.ts', structuredPatch: PATCH }, false) as never)
-  expect(await folded.find({ type: 'Code' })).toBeUndefined()
+  expect(await folded.find({ type: 'Text', text: /^\+y$/ })).toBeUndefined()
   await folded.unmount()
   const created = await $.ui.mount(
     row('Write', { file_path: '/tmp/x/scratchpad/n.py' }, { type: 'create', filePath: '/tmp/x/scratchpad/n.py', content: Array.from({ length: 12 }, (_, i) => `l${i}`).join('\n') + '\n', structuredPatch: [] }, true) as never,

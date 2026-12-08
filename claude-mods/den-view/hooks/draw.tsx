@@ -78,3 +78,46 @@ export function drawLabeled(ui: Ui, text: string, key: string): RenderElement[] 
     return part.rest.trim() === '' ? [] : [<ui.Markdown key={`${key}-${i}`} text={spacedLabels(part.rest)} />]
   })
 }
+
+// A unified diff drawn line by line with its +, - and @@ marks kept as
+// text: + lines green, - lines red, @@ headers cyan, the lines around them
+// dim, colors on the text alone (the engine's diff format paints whole
+// rows). Copied, it reads as a diff.
+export const DIFF_COLORS = { added: '#5fd75f', removed: '#ff5f5f', hunk: '#00d7d7' }
+
+export function drawDiff(ui: Pick<Elements['terminal'], 'Box' | 'Text'>, source: string): RenderElement {
+  const { Box, Text } = ui
+  return (
+    <Box flexDirection="column">
+      {source.split('\n').map((line, i) => {
+        const key = `diff-${i}`
+        if (line.startsWith('@@')) {
+          return (
+            <Text key={key} color={DIFF_COLORS.hunk}>
+              {line}
+            </Text>
+          )
+        }
+        if (line.startsWith('+')) {
+          return (
+            <Text key={key} color={DIFF_COLORS.added}>
+              {line}
+            </Text>
+          )
+        }
+        if (line.startsWith('-')) {
+          return (
+            <Text key={key} color={DIFF_COLORS.removed}>
+              {line}
+            </Text>
+          )
+        }
+        return (
+          <Text key={key} dimColor>
+            {line === '' ? ' ' : line}
+          </Text>
+        )
+      })}
+    </Box>
+  )
+}

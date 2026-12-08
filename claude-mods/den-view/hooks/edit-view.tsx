@@ -3,7 +3,7 @@ import type { EngineInterface, On } from 'claude-code'
 
 import type { EditedFile } from '../types'
 
-import { ruled } from './draw'
+import { drawDiff, ruled } from './draw'
 import { clockTime } from './times'
 import { isFocus, recordWork } from './work'
 import { EDIT_TOOLS, countResult, countsText, diffSource, editedPath, shownPath } from './edits'
@@ -200,7 +200,7 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
               {lines.length > WRITE_HEAD && <Text dimColor>… {lines.length - WRITE_HEAD} more lines in the file</Text>}
             </Box>
           ) : (
-            <Code source={diffSource(output.structuredPatch)} path={path} format="diff" />
+            drawDiff({ Box, Text }, diffSource(output.structuredPatch))
           ))}
       </Box>,
     )
@@ -294,7 +294,7 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
                   .map(d => (
                     <Box key={`d-${d.i}`} flexDirection="column" marginBottom={1}>
                       <Text dimColor>{clockTime(d.at).slice(11)}</Text>
-                      <Code source={d.diff} path={d.path} format="diff" />
+                      {drawDiff({ Box, Text }, d.diff)}
                     </Box>
                   ))}
               </Box>
