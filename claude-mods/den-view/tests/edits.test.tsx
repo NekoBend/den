@@ -220,6 +220,9 @@ test("the work pane lines its columns up and folds each command to a line until 
   // The tool column is as wide as the longest name: Bash pads to Write's 5.
   expect(await pane.find({ type: 'Text', text: /^Bash $/ })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: /^Write$/ })).toBeDefined()
+  // The fixed columns never shrink beside a long command.
+  const drawn = JSON.stringify(await pane.drawn())
+  expect(drawn).toMatch(/"flexShrink":0\},"children":\[\{"type":"Text","props":\{"color":"bashBorder"/)
   // Folded: the first line, marked as having more.
   expect(await pane.find({ type: 'Text', text: /second line/ })).toBeUndefined()
   expect(await pane.find({ type: 'Text', text: /x{300} …$/ })).toMatchObject({ props: { wrap: 'truncate-end' } })

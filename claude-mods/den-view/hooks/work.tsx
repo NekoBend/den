@@ -119,11 +119,19 @@ export function registerWork(on: On): void {
           const what = `${one.isAgent ? '(agent) ' : ''}${one.what}`
           return (
             <Box key={`work-${i}-${one.id}`} flexDirection="row">
-              <Text dimColor>{one.at > 0 ? clockTime(one.at).slice(11) : '     '} </Text>
-              <Text color={one.isError ? 'red' : one.tool === 'Bash' ? 'bashBorder' : 'cyan'} bold>
-                {one.tool.slice(0, toolWidth).padEnd(toolWidth)}
-              </Text>
-              <Text dimColor>{(one.ms === undefined ? '' : runTime(one.ms)).padStart(7)} </Text>
+              {/* The first three columns never shrink: a long command once
+                  squeezed them, dropping their spaces and wrapping them. */}
+              <Box flexShrink={0}>
+                <Text dimColor>{one.at > 0 ? clockTime(one.at).slice(11) : '     '} </Text>
+              </Box>
+              <Box flexShrink={0}>
+                <Text color={one.isError ? 'red' : one.tool === 'Bash' ? 'bashBorder' : 'cyan'} bold>
+                  {one.tool.slice(0, toolWidth).padEnd(toolWidth)}
+                </Text>
+              </Box>
+              <Box flexShrink={0}>
+                <Text dimColor>{(one.ms === undefined ? '' : runTime(one.ms)).padStart(7)} </Text>
+              </Box>
               <Box flexGrow={1} flexShrink={1}>
                 {isWhole ? (
                   <Text>{what}</Text>
