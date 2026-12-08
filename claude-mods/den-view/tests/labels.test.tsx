@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { labelFor, tagColor } from '../hooks/labels'
-import { clockTime } from '../hooks/times'
+import { clockTime, shortDuration } from '../hooks/times'
 
 test('each origin gets its label', async () => {
   expect(labelFor({ kind: 'composer' })).toBe('You')
@@ -176,4 +176,39 @@ test('review A-mods-den-view-9: a text stored more than once gives its rows no t
   })
   expect(await ui.find({ type: 'Text', text: /^╭── You ─+╮$/ })).toBeDefined()
   await ui.unmount()
+})
+
+test("the reply that ended a turn carries the turn's length and end; the engine's line for that turn is left out", async ($, on) => {
+  on('session.append', (_, e, next) => next(e))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('clock.now', () => ({ value: new Date(2026, 11, 9, 1, 36, 30).getTime() }))
+  const lines: string[] = []
+  on('ui.render', { component: 'TurnDuration' }, (_, e, next) => {
+    lines.push(`${e.props.word} ${e.props.durationMs}`)
+    return next(e)
+  })
+  await $.turn.complete({ answer: 'All done.', durationMs: 2_000, isAborted: false, turnId: 't1', reason: 'answer' } as never)
+  const reply = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'AssistantMessage',
+    props: { text: 'All done.', isFirstOfReply: true },
+  })
+  expect(await reply.find({ type: 'Text', text: /^╭── Claude .*· 2s · done 01:36 ─+╮$/ })).toBeDefined()
+  await reply.unmount()
+  const line = (durationMs: number, extra = {}) =>
+    $.ui.mount({
+      plugin: 'den-view',
+      surface: 'terminal',
+      component: 'TurnDuration',
+      props: { word: 'Cooked', durationMs, ...extra },
+    } as never)
+  for (const props of [[2_000, {}], [9_000, {}], [2_000, { waitingFor: { agents: 1, workflows: 0 } }]] as const) {
+    const ui = await line(props[0], props[1])
+    await ui.unmount()
+  }
+  // Placed on the heading: left out. Another turn's line, or one waiting on
+  // agents: the engine's.
+  expect(lines).toEqual(['Cooked 9000', 'Cooked 2000'])
+  expect(shortDuration(64_000)).toBe('1m 4s')
 })

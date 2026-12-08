@@ -6,7 +6,16 @@ import type { EditedFile } from '../types'
 import { resetDecides, restoreDecides, snapshotDecides } from './decides'
 import type { DecidesSnapshot } from './decides'
 import { resetFiles, restoreFiles, snapshotFiles } from './edit-view'
-import { resetTimes, restoreTimes, snapshotTimes } from './times'
+import {
+  recordTurnEnd,
+  resetTimes,
+  resetTurnEnds,
+  restoreTimes,
+  restoreTurnEnds,
+  snapshotTimes,
+  snapshotTurnEnds,
+} from './times'
+import type { TurnEnd } from './times'
 
 // What a restart keeps: the session's state lives while the session runs, so
 // each session's is saved to the mod's store (a JSON file of its own under
@@ -27,6 +36,8 @@ type Snapshot = {
   savedAt: number
   decides: DecidesSnapshot
   times: Array<{ key: string; at: number }>
+  // Absent in a snapshot from before turn ends were kept.
+  turnEnds?: TurnEnd[]
   files: EditedFile[]
 }
 
@@ -58,6 +69,7 @@ export async function saveSession($: EngineInterface): Promise<void> {
       savedAt: await $.clock.now(),
       decides: await snapshotDecides($),
       times: await snapshotTimes($),
+      turnEnds: await snapshotTurnEnds($),
       files: await snapshotFiles($),
     }
     const index = await $.store.get(INDEX)
@@ -107,6 +119,9 @@ async function restoreSession($: EngineInterface, id: string): Promise<void> {
     await restoreDecides($, replies, saved?.decides)
     if (saved) {
       await restoreTimes($, saved.times)
+      if (Array.isArray(saved.turnEnds)) {
+        await restoreTurnEnds($, saved.turnEnds)
+      }
       await restoreFiles($, saved.files)
     }
   } catch {
@@ -130,6 +145,7 @@ export async function ensureSession($: EngineInterface): Promise<void> {
   }
   await resetDecides($)
   await resetTimes($)
+  await resetTurnEnds($)
   await resetFiles($)
   await restoreSession($, id)
   await update($, loadedSession, () => id)
@@ -139,6 +155,7 @@ export function registerPersist(on: On): void {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     if (e.agentId === undefined) {
+      await recordTurnEnd($, e.answer, e.durationMs)
       await saveSession($)
     }
     return done
@@ -151,6 +168,7 @@ export function registerPersist(on: On): void {
     if (e.reason === 'clear' || e.reason === 'resume') {
       await resetDecides($)
       await resetTimes($)
+      await resetTurnEnds($)
       await resetFiles($)
       await update($, loadedSession, () => null)
     }

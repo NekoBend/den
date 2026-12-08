@@ -5,7 +5,7 @@ import type { Decide } from '../types'
 
 import { CLAUDE_FRAME } from './labels'
 import { ensureSession } from './persist'
-import { clockTime, recordTimes, timeOf } from './times'
+import { clockTime, recordTimes, shortDuration, timeOf, turnEndOf } from './times'
 import { drawLabel, drawLabeled, ruled } from './draw'
 
 import { LABEL_COLORS, answeredItems, isNeeded, itemsOf, labelParts, spacedLabels, recommendedOf, replyDraft, replyOf, segmentsOf, splitDecide, tagOf, titleOf } from './extract'
@@ -274,9 +274,13 @@ export function registerDecides(on: On): void {
     // A reply's first block says who and when: Claude and the time it was
     // stored, when the mod saw it.
     const at = e.props.isFirstOfReply ? await timeOf($, e.props.text) : undefined
+    // The reply that ended its turn carries the turn's length and end, in
+    // place of the engine's line for it.
+    const ended = e.props.isFirstOfReply ? await turnEndOf($, e.props.text) : undefined
+    const endText = ended === undefined ? '' : ` · ${shortDuration(ended.durationMs)} · done ${clockTime(ended.at).slice(11)}`
     // Between rules, no side lines, so a copied reply carries no border; the
     // first block's rule says who and when.
-    const head = e.props.isFirstOfReply ? `Claude${at === undefined ? '' : ` ${at}`}` : undefined
+    const head = e.props.isFirstOfReply ? `Claude${at === undefined ? '' : ` ${at}`}${endText}` : undefined
     const frame = (inner: RenderElement): RenderElement =>
       ruled({ Box, Text }, { color: CLAUDE_FRAME, columns: e.viewport?.columns, ...(head ? { head } : {}) }, inner)
     // The frame and its Claude header open a reply, so the engine's bullet

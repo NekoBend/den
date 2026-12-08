@@ -12,6 +12,6 @@ export type EditedFile = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'den-view': { decides: Shaped<Decide[]>; files: Shaped<EditedFile[]>; shownDecide: string | null; decideChoices: Shaped<Array<{ id: string; text: string }>>; decideAnswers: Shaped<Array<{ id: string; text: string }>>; decideFolds: Shaped<Array<{ id: string; isFolded: boolean }>>; contextFill: Shaped<{ tokens: number; window: number; percent: number } | null>; rowTimes: Shaped<Array<{ key: string; at: number }>>; decisions: Shaped<Array<{ id: string; tag: string; title: string; reply: string; at: number; isSent?: boolean }>>; showHistory: boolean; loadedSession: string | null }
+    'den-view': { decides: Shaped<Decide[]>; files: Shaped<EditedFile[]>; shownDecide: string | null; decideChoices: Shaped<Array<{ id: string; text: string }>>; decideAnswers: Shaped<Array<{ id: string; text: string }>>; decideFolds: Shaped<Array<{ id: string; isFolded: boolean }>>; contextFill: Shaped<{ tokens: number; window: number; percent: number } | null>; rowTimes: Shaped<Array<{ key: string; at: number }>>; decisions: Shaped<Array<{ id: string; tag: string; title: string; reply: string; at: number; isSent?: boolean }>>; showHistory: boolean; loadedSession: string | null; turnEnds: Shaped<Array<{ key: string; durationMs: number; at: number }>> }
   }
 }

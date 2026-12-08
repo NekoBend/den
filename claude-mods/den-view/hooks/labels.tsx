@@ -1,5 +1,5 @@
 import { ruled } from './draw'
-import { timeOf } from './times'
+import { isTurnOnHeading, timeOf } from './times'
 import type { On } from 'claude-code'
 
 // The label a row's origin gets, or undefined to leave the row as it is.
@@ -125,5 +125,20 @@ export function registerLabels(on: On): void {
     const { Box, Text } = $.ui.resolve(e)
     const look = { columns: e.viewport?.columns, ...(e.props.isErrored ? { color: 'red' } : {}) }
     return ruled({ Box, Text }, look, await next(e))
+  })
+
+  // The engine's line that closes a turn (Cooked for 2s · done 1:36 AM): left
+  // out on the terminal where the reply that ended the turn carries its
+  // length and end on its heading. A line that waits on agents, the ctrl+o
+  // view, and a turn the mod cannot place keep the engine's line.
+  on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.props.isExpanded || e.props.waitingFor !== undefined) {
+      return next(e)
+    }
+    if (!(await isTurnOnHeading($, e.props.durationMs))) {
+      return next(e)
+    }
+    const { Box } = $.ui.resolve(e)
+    return <Box />
   })
 }
