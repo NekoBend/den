@@ -36,13 +36,17 @@ export async function isFocus($: EngineInterface): Promise<boolean> {
   return read($, focus)
 }
 
-// What a call was made on, in one line: a command, a path, a pattern, a
-// description, a URL or a prompt, whichever its arguments hold first.
+// What a call was made on: a command, a path, a pattern, a description, a
+// URL or a prompt, whichever its arguments hold first, whole (its lines
+// kept) up to WHAT_CHARS characters, so the pane can show all of it.
+const WHAT_CHARS = 2000
+
 export function workSummary(args: Record<string, unknown>): string {
   for (const key of ['command', 'file_path', 'notebook_path', 'path', 'pattern', 'description', 'url', 'query', 'prompt']) {
     const value = args[key]
     if (typeof value === 'string' && value.trim() !== '') {
-      return (value.split('\n')[0] ?? '').trim().slice(0, 160)
+      const text = value.trim()
+      return text.length > WHAT_CHARS ? `${text.slice(0, WHAT_CHARS)}…` : text
     }
   }
   return ''
@@ -96,8 +100,10 @@ export function registerWork(on: On): void {
     }
     return (
       <Box flexDirection="column">
+        {/* Each call's whole command (or path, pattern, ...), wrapped at the
+            pane's edge rather than cut. */}
         {list.map((one, i) => (
-          <Text key={`work-${i}-${one.id}`} wrap="truncate-end">
+          <Text key={`work-${i}-${one.id}`}>
             {one.at > 0 && <Text dimColor>{clockTime(one.at).slice(11)} </Text>}
             <Text color={one.isError ? 'red' : one.tool === 'Bash' ? 'bashBorder' : 'cyan'} bold>
               {one.tool}

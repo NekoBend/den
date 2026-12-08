@@ -195,3 +195,20 @@ test('every finished call goes to the work pane with its run time; focus leaves 
   await row.unmount()
   expect([runTime(120), runTime(3_400), runTime(125_000)]).toEqual(['120ms', '3.4s', '2m 5s'])
 })
+
+test("the work pane keeps a call's whole command, its lines too, and wraps it", async ($, on) => {
+  on('tool.call', () => ({ result: { stdout: '' } }))
+  const command = `cd /workspace/private && grep -nE 'a|b' ${'x'.repeat(300)}\nsecond line`
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', command } as never)
+  const pane = await $.ui.mount({
+    plugin: 'den-view',
+    component: 'Pane',
+    requestId: 'den-view-work',
+    surface: 'terminal',
+    props: { title: 'Work', isFocused: false, bodyColumns: 80 },
+  } as never)
+  const row = await pane.find({ type: 'Text', text: /second line$/ })
+  expect(row?.text).toContain('x'.repeat(300))
+  expect(row?.props.wrap).toBeUndefined()
+  await pane.unmount()
+})
