@@ -5,7 +5,7 @@ import { LABEL_COLORS, labelParts, spacedLabels } from './extract'
 type Ui = Pick<Elements['terminal'], 'Box' | 'Markdown' | 'Text'>
 
 // A frame with no side lines: a rule over the content, with a heading on it
-// when given, and a rule under it. A boxed frame put a border character at the
+// when given, and a rule under it, each with its ends bent inward. A boxed frame put a border character at the
 // start and end of each line, which text copied from the terminal carried
 // along. The rules are as wide as the terminal (its columns, less a margin),
 // or 80 columns where the surface does not say.
@@ -18,15 +18,21 @@ export function ruled(
   const width = Math.max(10, (look.columns ?? 80) - 4)
   const paint = look.color === undefined ? { dimColor: true } : { color: look.color }
   const lead = look.head === undefined ? '' : `── ${look.head} `
+  // Each rule's ends bend in toward the content (╭ ╮ over it, ╰ ╯ under
+  // it); the content's own lines carry nothing.
   return (
     <Box flexDirection="column" {...(look.marginTop === undefined ? {} : { marginTop: look.marginTop })}>
       <Text {...paint} wrap="truncate-end">
+        {'╭'}
         {lead}
-        {'─'.repeat(Math.max(0, width - [...lead].length))}
+        {'─'.repeat(Math.max(0, width - 2 - [...lead].length))}
+        {'╮'}
       </Text>
       {inner}
       <Text {...paint} wrap="truncate-end">
-        {'─'.repeat(width)}
+        {'╰'}
+        {'─'.repeat(width - 2)}
+        {'╯'}
       </Text>
     </Box>
   )

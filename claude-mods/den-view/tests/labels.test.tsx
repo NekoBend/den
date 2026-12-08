@@ -54,10 +54,10 @@ test("the person's rows are ruled on the terminal, with no side lines; another s
   // copied text carries no side lines.
   const ruledRow = (tree: unknown) => JSON.stringify(tree)
   const you = ruledRow(await drawn('terminal', 'composer'))
-  expect(you).toMatch(/"── You ","─+"/)
+  expect(you).toMatch(/"╭","── You ","─+","╮"/)
   expect(you).not.toMatch(/borderStyle/)
-  expect(ruledRow(await drawn('terminal', 'peer'))).not.toMatch(/──/)
-  expect(ruledRow(await drawn('mobile', 'composer'))).not.toMatch(/──/)
+  expect(ruledRow(await drawn('terminal', 'peer'))).not.toMatch(/╭/)
+  expect(ruledRow(await drawn('mobile', 'composer'))).not.toMatch(/╭/)
 })
 
 test("a row's label carries the time its message was stored; Claude's first block says who and when", async ($, on) => {
@@ -89,11 +89,11 @@ test("a row's label carries the time its message was stored; Claude's first bloc
       component: 'UserMessage',
       props: { text, origin: { kind: 'composer' }, isExpanded: true },
     })
-    heads.push((await ui.find({ type: 'Text', text: /^── You/ }))?.text?.replace(/ ─+$/, ''))
+    heads.push((await ui.find({ type: 'Text', text: /^╭── You/ }))?.text?.replace(/ ─+╮$/, ''))
     await ui.unmount()
   }
   // The terminal frames the person's row: who and when at its top, the text as it was.
-  expect(heads).toEqual([`── You ${at}`, '── You'])
+  expect(heads).toEqual([`╭── You ${at}`, '╭── You'])
   expect(seen).toEqual(['hello', 'never stored'])
   const row = await $.ui.mount({
     plugin: 'den-view',
@@ -101,7 +101,7 @@ test("a row's label carries the time its message was stored; Claude's first bloc
     component: 'AssistantMessage',
     props: { text: 'Hi there.', isFirstOfReply: true },
   })
-  expect(await row.find({ type: 'Text', text: new RegExp(`^── Claude ${at} ─+$`) })).toBeDefined()
+  expect(await row.find({ type: 'Text', text: new RegExp(`^╭── Claude ${at} ─+╮$`) })).toBeDefined()
   await row.unmount()
 })
 
@@ -149,7 +149,7 @@ test("a command's output is ruled on the terminal, dim, red when it failed", asy
       props: { command: 'context', args: 'all', text: 'Context usage', isErrored },
     } as never)
     // Ruled, no side lines: dim rules, red ones when the command failed.
-    const rule = await ui.find({ type: 'Text', text: /^─+$/ })
+    const rule = await ui.find({ type: 'Text', text: /^╰─+╯$/ })
     expect(rule).toMatchObject(isErrored ? { props: { color: 'red' } } : { props: { dimColor: true } })
     expect(JSON.stringify(await ui.drawn())).not.toMatch(/borderStyle/)
     expect(await ui.keepsBeneath()).toBe(true)
@@ -174,6 +174,6 @@ test('review A-mods-den-view-9: a text stored more than once gives its rows no t
     component: 'UserMessage',
     props: { text: 'ok', origin: { kind: 'composer' }, isExpanded: true },
   })
-  expect(await ui.find({ type: 'Text', text: /^── You ─+$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^╭── You ─+╮$/ })).toBeDefined()
   await ui.unmount()
 })
