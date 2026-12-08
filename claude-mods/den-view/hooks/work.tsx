@@ -30,6 +30,9 @@ export type WorkEntry = {
   ms?: number
 }
 const work = atom({ plugin: 'den-view', key: 'work' } as const, [], { shape: 'work-1' })
+// Whether the work pane shows each call's whole command, wrapped, or each
+// folded to its first line.
+const workWhole = atom({ plugin: 'den-view', key: 'workWhole' } as const, false)
 const KEEP = 300
 
 export async function isFocus($: EngineInterface): Promise<boolean> {
@@ -92,26 +95,45 @@ export async function resetWork($: EngineInterface): Promise<void> {
 }
 
 export function registerWork(on: On): void {
+  // The work pane: newest first, in columns (time, tool, run time, then
+  // what it was called on), so rows line up whatever the tool; the last
+  // column folds to its first line, or wraps whole, as the switch says.
   on('ui.render', { component: 'Pane', requestId: WORK_PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
     const list = [...(await read($, work))].reverse()
+    const isWhole = await read($, workWhole)
     if (list.length === 0) {
       return <Text dimColor>No tool calls yet.</Text>
     }
+    const toolWidth = Math.min(12, Math.max(...list.map(one => one.tool.length)))
     return (
       <Box flexDirection="column">
-        {/* Each call's whole command (or path, pattern, ...), wrapped at the
-            pane's edge rather than cut. */}
-        {list.map((one, i) => (
-          <Text key={`work-${i}-${one.id}`}>
-            {one.at > 0 && <Text dimColor>{clockTime(one.at).slice(11)} </Text>}
-            <Text color={one.isError ? 'red' : one.tool === 'Bash' ? 'bashBorder' : 'cyan'} bold>
-              {one.tool}
-            </Text>
-            {one.ms !== undefined && <Text dimColor> {runTime(one.ms)}</Text>}
-            {one.isAgent && <Text dimColor> (agent)</Text>} {one.what}
-          </Text>
-        ))}
+        <Box marginBottom={1}>
+          <Button
+            key="work-whole"
+            label={isWhole ? 'Fold to one line' : 'Show whole commands'}
+            onPress={() => update($, workWhole, now => !now)}
+          />
+        </Box>
+        {list.map((one, i) => {
+          const what = `${one.isAgent ? '(agent) ' : ''}${one.what}`
+          return (
+            <Box key={`work-${i}-${one.id}`} flexDirection="row">
+              <Text dimColor>{one.at > 0 ? clockTime(one.at).slice(11) : '     '} </Text>
+              <Text color={one.isError ? 'red' : one.tool === 'Bash' ? 'bashBorder' : 'cyan'} bold>
+                {one.tool.slice(0, toolWidth).padEnd(toolWidth)}
+              </Text>
+              <Text dimColor>{(one.ms === undefined ? '' : runTime(one.ms)).padStart(7)} </Text>
+              <Box flexGrow={1} flexShrink={1}>
+                {isWhole ? (
+                  <Text>{what}</Text>
+                ) : (
+                  <Text wrap="truncate-end">{(what.split('\n')[0] ?? '') + (what.includes('\n') ? ' …' : '')}</Text>
+                )}
+              </Box>
+            </Box>
+          )
+        })}
       </Box>
     )
   })

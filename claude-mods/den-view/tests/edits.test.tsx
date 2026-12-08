@@ -189,7 +189,8 @@ test('every finished call goes to the work pane with its run time; focus leaves 
     surface: 'terminal',
     props: { title: 'Work', isFocused: false, bodyColumns: 80 },
   } as never)
-  expect(await pane.find({ type: 'Text', text: /Bash 1\.2s sleep 1$/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /^ {3}1\.2s $/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /^sleep 1$/ })).toBeDefined()
   await pane.unmount()
   // Focus is on from the start: a finished tool row draws nothing.
   const row = await $.ui.mount({
@@ -204,10 +205,11 @@ test('every finished call goes to the work pane with its run time; focus leaves 
   expect([runTime(120), runTime(3_400), runTime(125_000)]).toEqual(['120ms', '3.4s', '2m 5s'])
 })
 
-test("the work pane keeps a call's whole command, its lines too, and wraps it", async ($, on) => {
+test("the work pane lines its columns up and folds each command to a line until it shows them whole", async ($, on) => {
   on('tool.call', () => ({ result: { stdout: '' } }))
   const command = `cd /workspace/private && grep -nE 'a|b' ${'x'.repeat(300)}\nsecond line`
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b2', command } as never)
+  await $.tool.call({ tool: 'Write', tool_use_id: 'w2', file_path: '/tmp/n.md', content: 'x' } as never)
   const pane = await $.ui.mount({
     plugin: 'den-view',
     component: 'Pane',
@@ -215,8 +217,15 @@ test("the work pane keeps a call's whole command, its lines too, and wraps it", 
     surface: 'terminal',
     props: { title: 'Work', isFocused: false, bodyColumns: 80 },
   } as never)
-  const row = await pane.find({ type: 'Text', text: /second line$/ })
-  expect(row?.text).toContain('x'.repeat(300))
-  expect(row?.props.wrap).toBeUndefined()
+  // The tool column is as wide as the longest name: Bash pads to Write's 5.
+  expect(await pane.find({ type: 'Text', text: /^Bash $/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /^Write$/ })).toBeDefined()
+  // Folded: the first line, marked as having more.
+  expect(await pane.find({ type: 'Text', text: /second line/ })).toBeUndefined()
+  expect(await pane.find({ type: 'Text', text: /x{300} …$/ })).toMatchObject({ props: { wrap: 'truncate-end' } })
+  await pane.press({ key: 'work-whole' })
+  const whole = await pane.find({ type: 'Text', text: /second line$/ })
+  expect(whole?.text).toContain('x'.repeat(300))
+  expect(whole?.props.wrap).toBeUndefined()
   await pane.unmount()
 })
