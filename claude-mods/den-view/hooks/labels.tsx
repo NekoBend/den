@@ -1,4 +1,5 @@
 import { ruled } from './draw'
+import { OTHER_SENDERS } from './messages'
 import { isTurnOnHeading, timeOf } from './times'
 import type { On } from 'claude-code'
 
@@ -80,28 +81,17 @@ export function registerLabels(on: On): void {
       return ruled({ Box, Text }, { color: USER_FRAME, head, columns: e.viewport?.columns }, await next(e))
     }
     const color = tagColor(e.props.origin.kind)
+    // Another sender's row has its own pane (/view messages): the terminal's
+    // transcript leaves it out, so the conversation stands alone. The ctrl+o
+    // view draws it here, tagged.
+    if (e.surface === 'terminal' && OTHER_SENDERS.has(e.props.origin.kind) && !e.props.isExpanded) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     if (e.surface === 'terminal' && head !== undefined && color !== undefined) {
       const { Box, Text } = $.ui.resolve(e)
-      // The engine's compact row opens with a blank line, so a tag beside it
-      // stood a line above the text. Folded, the mod draws the row itself:
-      // the tag in the sender's color, then the text's first line, dim, cut
-      // at the edge (ctrl+o shows all). Expanded, the tag heads the engine's
-      // row.
-      if (!e.props.isExpanded) {
-        const first = e.props.text.split('\n').find(line => line.trim() !== '') ?? ''
-        return (
-          <Box flexDirection="row" marginTop={1}>
-            <Text color={color} bold>
-              [{head}]{' '}
-            </Text>
-            <Box flexGrow={1} flexShrink={1}>
-              <Text dimColor wrap="truncate-end">
-                {first.trim()}
-              </Text>
-            </Box>
-          </Box>
-        )
-      }
+      // Expanded (the ctrl+o view), the tag heads the engine's row. A folded
+      // row never comes here: its sender's rows go to the messages pane.
       return (
         <Box flexDirection="column">
           <Text color={color} bold>

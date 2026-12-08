@@ -4,6 +4,7 @@ import type { EngineInterface, On, RenderElement } from 'claude-code'
 import type { Decide } from '../types'
 
 import { CLAUDE_FRAME } from './labels'
+import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen, recordInbox } from './messages'
 import { ensureSession } from './persist'
 import { clockTime, recordTimes, shortDuration, timeOf, turnEndOf } from './times'
 import { drawLabel, drawLabeled, ruled } from './draw'
@@ -194,6 +195,7 @@ export function registerDecides(on: On): void {
     // After a /clear or a resume the state may be another session's.
     await ensureSession($)
     await recordTimes($, e)
+    await recordInbox($, e)
     if (e.message.type !== 'assistant' || e.origin.kind !== 'model' || e.agentId) {
       return kept
     }
@@ -360,8 +362,9 @@ export function registerDecides(on: On): void {
   // line; nothing while none is open.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const open = (await read($, items)).filter(one => !one.isDone)
+    const unseen = await inboxUnseen($)
     // A survey asked above the prompt keeps the row to itself.
-    if (open.length === 0 || e.props.hasSurvey) {
+    if ((open.length === 0 && unseen === 0) || e.props.hasSurvey) {
       return next(e)
     }
     const { Box, Button, Text } = $.ui.resolve(e)
@@ -369,26 +372,45 @@ export function registerDecides(on: On): void {
     const title = newest ? titleOf(newest.text) : ''
     const needed = open.filter(one => isNeeded(one.text)).length
 
-    // One line: the text takes the room the button leaves and is cut with an
+    // One line: the text takes the room the buttons leave and is cut with an
     // ellipsis by the surface, which counts wide characters as two cells.
+    // Messages from other senders, kept out of the transcript, are counted
+    // here until their pane is opened.
     return (
       <Box flexDirection="row">
         <Box flexGrow={1} flexShrink={1}>
           <Text wrap="truncate-end">
-            <Text color="yellow">{openLine(open.length - needed, needed)}</Text>{' '}
+            {unseen > 0 && <Text color="magenta">Messages: {unseen} </Text>}
+            {open.length > 0 && <Text color="yellow">{openLine(open.length - needed, needed)}</Text>}
             {newest && (
-              <Text color={tagColorOf(newest.text)} bold>
-                {tagOf(newest)}
+              <Text>
+                {' '}
+                <Text color={tagColorOf(newest.text)} bold>
+                  {tagOf(newest)}
+                </Text>{' '}
+                {title}
               </Text>
-            )}{' '}
-            {title}
+            )}
           </Text>
         </Box>
-        <Button
-          key="open"
-          label="List"
-          onPress={() => $.ui.open({ id: DECIDES_PANE, title: DECIDES_TITLE })}
-        />
+        {unseen > 0 && (
+          <Button
+            key="messages"
+            label="Messages"
+            onPress={async () => {
+              await markInboxSeen($)
+              await $.ui.open({ id: MESSAGES_PANE, title: MESSAGES_TITLE })
+            }}
+          />
+        )}
+        {unseen > 0 && open.length > 0 && <Text> </Text>}
+        {open.length > 0 && (
+          <Button
+            key="open"
+            label="List"
+            onPress={() => $.ui.open({ id: DECIDES_PANE, title: DECIDES_TITLE })}
+          />
+        )}
       </Box>
     )
   })

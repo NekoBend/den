@@ -109,7 +109,7 @@ test('a row time reads as a local date and minute', () => {
   expect(clockTime(new Date(2026, 11, 4, 9, 5, 59).getTime())).toBe('2026-12-04 09:05')
 })
 
-test("another sender's row on the terminal gets its tag in the sender's color, the row drawn as it was", async ($, on) => {
+test("another sender's row: tagged in the sender's color in the ctrl+o view, left out of the transcript otherwise", async ($, on) => {
   const seen: string[] = []
   on('ui.render', { component: 'UserMessage' }, (_, e, next) => {
     seen.push(e.props.text)
@@ -125,15 +125,14 @@ test("another sender's row on the terminal gets its tag in the sender's color, t
   await ui.unmount()
   expect(seen).toEqual(['ping'])
 
-  // Folded, the mod draws the row itself: the tag, then the text's first line.
+  // Folded, the row is left out of the transcript: it is in /view messages.
   const folded = await $.ui.mount({
     plugin: 'den-view',
     surface: 'terminal',
     component: 'UserMessage',
     props: { text: '\nping\nmore', origin: { kind: 'peer' }, from: { name: 'den' }, isExpanded: false },
   } as never)
-  expect(await folded.find({ type: 'Text', text: '[Session: den] ' })).toMatchObject({ props: { color: 'magenta' } })
-  expect(await folded.find({ type: 'Text', text: 'ping' })).toMatchObject({ props: { dimColor: true } })
+  expect(await folded.find({ type: 'Text' })).toBeUndefined()
   await folded.unmount()
   expect(seen).toEqual(['ping'])
   expect([tagColor('task-notification'), tagColor('scheduled-trigger'), tagColor('unclassified')]).toEqual(['gray', 'cyan', undefined])

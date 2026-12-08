@@ -4,6 +4,7 @@ import type { EngineInterface, On } from 'claude-code'
 import type { EditedFile } from '../types'
 
 import { resetDecides, restoreDecides, snapshotDecides } from './decides'
+import { resetInbox } from './messages'
 import type { DecidesSnapshot } from './decides'
 import { resetFiles, restoreFiles, snapshotFiles } from './edit-view'
 import {
@@ -147,6 +148,7 @@ export async function ensureSession($: EngineInterface): Promise<void> {
   await resetTimes($)
   await resetTurnEnds($)
   await resetFiles($)
+  await resetInbox($)
   await restoreSession($, id)
   await update($, loadedSession, () => id)
 }
@@ -170,6 +172,7 @@ export function registerPersist(on: On): void {
       await resetTimes($)
       await resetTurnEnds($)
       await resetFiles($)
+      await resetInbox($)
       await update($, loadedSession, () => null)
     }
     return next(e)
