@@ -40,6 +40,11 @@ export function labelFor(
 // The theme colors of the frames round the person's rows and Claude's.
 export const USER_FRAME = 'suggestion'
 export const CLAUDE_FRAME = 'claude'
+// The backgrounds under the person's rows and Claude's replies: dark tints a
+// shade off a dark terminal's own ground, blue for the person, red for
+// Claude, so the two read apart at a glance.
+export const USER_BACKGROUND = '#1c2633'
+export const CLAUDE_BACKGROUND = '#2b1f24'
 
 // Each sender's tag color on the terminal: the person's and Claude's are their
 // frames' theme colors; the rest are plain terminal colors, one per kind, so
@@ -78,7 +83,11 @@ export function registerLabels(on: On): void {
     if (e.surface === 'terminal' && isPersons) {
       // Ruled as Claude's replies are: who and when on the rule over it.
       const { Box, Text } = $.ui.resolve(e)
-      return ruled({ Box, Text }, { color: USER_FRAME, head, columns: e.viewport?.columns }, await next(e))
+      return ruled(
+        { Box, Text },
+        { color: USER_FRAME, head, columns: e.viewport?.columns, background: USER_BACKGROUND },
+        await next(e),
+      )
     }
     const color = tagColor(e.props.origin.kind)
     // Another sender's row has its own pane (/view messages): the terminal's

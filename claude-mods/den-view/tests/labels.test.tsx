@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { labelFor, tagColor } from '../hooks/labels'
+import { USER_BACKGROUND, labelFor, tagColor } from '../hooks/labels'
 import { clockTime, shortDuration } from '../hooks/times'
 
 test('each origin gets its label', async () => {
@@ -56,6 +56,8 @@ test("the person's rows are ruled on the terminal, with no side lines; another s
   const you = ruledRow(await drawn('terminal', 'composer'))
   expect(you).toMatch(/"╭","── You ","─+","╮"/)
   expect(you).not.toMatch(/borderStyle/)
+  // A faint background under the content between the rules.
+  expect(you).toContain(`"backgroundColor":"${USER_BACKGROUND}"`)
   expect(ruledRow(await drawn('terminal', 'peer'))).not.toMatch(/╭/)
   expect(ruledRow(await drawn('mobile', 'composer'))).not.toMatch(/╭/)
 })

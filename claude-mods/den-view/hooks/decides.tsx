@@ -3,7 +3,7 @@ import type { EngineInterface, On, RenderElement } from 'claude-code'
 
 import type { Decide } from '../types'
 
-import { CLAUDE_FRAME } from './labels'
+import { CLAUDE_BACKGROUND, CLAUDE_FRAME } from './labels'
 import { statusText } from './context'
 import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen, recordInbox } from './messages'
 import { HOME_PANE, HOME_TITLE } from './work'
@@ -291,7 +291,11 @@ export function registerDecides(on: On): void {
     // first block's rule says who and when.
     const head = e.props.isFirstOfReply ? `Claude${at === undefined ? '' : ` ${at}`}${endText}` : undefined
     const frame = (inner: RenderElement): RenderElement =>
-      ruled({ Box, Text }, { color: CLAUDE_FRAME, columns: e.viewport?.columns, ...(head ? { head } : {}) }, inner)
+      ruled(
+        { Box, Text },
+        { color: CLAUDE_FRAME, columns: e.viewport?.columns, background: CLAUDE_BACKGROUND, ...(head ? { head } : {}) },
+        inner,
+      )
     // The frame and its Claude header open a reply, so the engine's bullet
     // goes: it marked only replies whose first paragraph the engine drew, not
     // one opening with a label or a DECIDE the mod drew.
