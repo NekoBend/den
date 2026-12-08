@@ -1,16 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
-import { DECIDES_PANE, DECIDES_TITLE, openCount } from './decides'
+import { DECIDES_PANE, DECIDES_TITLE } from './decides'
 import { CONTEXT_PANE, CONTEXT_TITLE } from './context'
-import { EDITS_PANE, EDITS_TITLE, editedCount } from './edit-view'
-import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen } from './messages'
+import { EDITS_PANE, EDITS_TITLE } from './edit-view'
+import { MESSAGES_PANE, MESSAGES_TITLE, markInboxSeen } from './messages'
 import { clockTime } from './times'
 
 export const WORK_PANE = 'den-view-work'
 export const WORK_TITLE = 'Work'
-export const HOME_PANE = 'den-view-home'
-export const HOME_TITLE = 'den-view'
+export const SETTINGS_PANE = 'den-view-settings'
+export const SETTINGS_TITLE = 'Settings'
 
 // Focus: the terminal's transcript holds the conversation (the person's
 // rows and Claude's replies); tool rows, their groups and results are left
@@ -116,45 +116,40 @@ export function registerWork(on: On): void {
     )
   })
 
-  // The home pane (/view): every pane one press away, with its count, and
-  // the focus switch.
-  on('ui.render', { component: 'Pane', requestId: HOME_PANE }, async ($, e) => {
+  // The settings pane: the focus switch.
+  on('ui.render', { component: 'Pane', requestId: SETTINGS_PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const isOn = await read($, focus)
-    const opens = [
-      { key: 'decides', label: `DECIDE (${await openCount($)} open)`, pane: { id: DECIDES_PANE, title: DECIDES_TITLE } },
-      { key: 'messages', label: `Messages (${await inboxUnseen($)} new)`, pane: { id: MESSAGES_PANE, title: MESSAGES_TITLE } },
-      { key: 'work', label: `Work (${(await read($, work)).length} calls)`, pane: { id: WORK_PANE, title: WORK_TITLE } },
-      { key: 'edits', label: `Edits (${await editedCount($)} files)`, pane: { id: EDITS_PANE, title: EDITS_TITLE } },
-      { key: 'context', label: 'Context', pane: { id: CONTEXT_PANE, title: CONTEXT_TITLE } },
-    ]
     return (
       <Box flexDirection="column">
-        {opens.map(one => (
-          <Box key={`row-${one.key}`}>
-            <Button
-              key={`home-${one.key}`}
-              label={one.label}
-              onPress={async () => {
-                if (one.pane.id === MESSAGES_PANE) {
-                  await markInboxSeen($)
-                }
-                await $.ui.open(one.pane)
-              }}
-            />
-          </Box>
-        ))}
-        <Box marginTop={1} flexDirection="column">
-          <Box>
-            <Button
-              key="home-focus"
-              label={isOn ? 'Focus: on (tool rows in Work)' : 'Focus: off (tool rows in the transcript)'}
-              onPress={() => update($, focus, now => !now)}
-            />
-          </Box>
-          <Text dimColor>ctrl+o shows every row either way.</Text>
+        <Box>
+          <Button
+            key="settings-focus"
+            label={isOn ? 'Focus: on (tool rows in Work)' : 'Focus: off (tool rows in the transcript)'}
+            onPress={() => update($, focus, now => !now)}
+          />
         </Box>
+        <Text dimColor>ctrl+o shows every row either way.</Text>
       </Box>
     )
   })
+}
+
+// Home: every pane at once, as tabs (DECIDE, Messages, Work, Edited files,
+// Context, Settings), DECIDE in front; opening Messages counts its
+// messages seen.
+export async function openAll($: EngineInterface): Promise<void> {
+  await markInboxSeen($)
+  const panes = [
+    { id: DECIDES_PANE, title: DECIDES_TITLE },
+    { id: MESSAGES_PANE, title: MESSAGES_TITLE },
+    { id: WORK_PANE, title: WORK_TITLE },
+    { id: EDITS_PANE, title: EDITS_TITLE },
+    { id: CONTEXT_PANE, title: CONTEXT_TITLE },
+    { id: SETTINGS_PANE, title: SETTINGS_TITLE },
+  ]
+  for (const pane of panes) {
+    await $.ui.open(pane)
+  }
+  await $.ui.open(panes[0] ?? { id: DECIDES_PANE, title: DECIDES_TITLE })
 }

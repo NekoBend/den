@@ -6,7 +6,7 @@ import type { Decide } from '../types'
 import { CLAUDE_FRAME } from './labels'
 import { statusText } from './context'
 import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen, recordInbox } from './messages'
-import { HOME_PANE, HOME_TITLE } from './work'
+import { openAll } from './work'
 import { ensureSession } from './persist'
 import { clockTime, recordTimes, shortDuration, timeOf, turnEndOf } from './times'
 import { drawLabel, drawLabeled, ruled } from './draw'
@@ -119,11 +119,6 @@ export type DecidesSnapshot = {
   folds: Array<{ id: string; isFolded: boolean }>
   // What was decided; absent in a snapshot from before the history.
   decisions?: Decision[]
-}
-
-// How many items are open, for the home pane.
-export async function openCount($: EngineInterface): Promise<number> {
-  return (await read($, items)).filter(one => !one.isDone).length
 }
 
 // Empties the items, choices, answers, folds and history: the session they
@@ -382,8 +377,8 @@ export function registerDecides(on: On): void {
   // line; nothing while none is open.
   // The band above the prompt. On the terminal it is always there: the
   // model, effort and context fill, the open items and the messages not yet
-  // seen on the left; on the right a Home button (every pane and the focus
-  // switch) and the List and Messages buttons when they have something.
+  // seen on the left; on the right a Home button (every pane at once, as
+  // tabs) and the List and Messages buttons when they have something.
   // Elsewhere it shows only when there are items or messages.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const open = (await read($, items)).filter(one => !one.isDone)
@@ -415,7 +410,7 @@ export function registerDecides(on: On): void {
         ? [<Button key="open" label="List" onPress={() => $.ui.open({ id: DECIDES_PANE, title: DECIDES_TITLE })} />]
         : []),
       ...(isTerminal
-        ? [<Button key="home" label="Home" onPress={() => $.ui.open({ id: HOME_PANE, title: HOME_TITLE })} />]
+        ? [<Button key="home" label="Home" onPress={() => openAll($)} />]
         : []),
     ]
 

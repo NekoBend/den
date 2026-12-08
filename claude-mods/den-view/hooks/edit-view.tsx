@@ -70,11 +70,6 @@ export async function restoreFiles($: EngineInterface, saved: EditedFile[]): Pro
   }
 }
 
-// How many files the session edited, for the home pane.
-export async function editedCount($: EngineInterface): Promise<number> {
-  return (await read($, files)).length
-}
-
 export function registerEdits(on: On, cwd: () => string | undefined): void {
   // After each edit of the main conversation's or a subagent's: the file, how
   // many edits, and the lines added and removed, as the tool's patch says.

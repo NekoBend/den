@@ -6,7 +6,7 @@ import { ensureSession, registerPersist } from './persist'
 import { loadTimes } from './times'
 import { EDITS_PANE, EDITS_TITLE, registerEdits } from './edit-view'
 import { MESSAGES_PANE, MESSAGES_TITLE, markInboxSeen, registerMessages } from './messages'
-import { HOME_PANE, HOME_TITLE, WORK_PANE, WORK_TITLE, registerWork } from './work'
+import { SETTINGS_PANE, SETTINGS_TITLE, WORK_PANE, WORK_TITLE, openAll, registerWork } from './work'
 import { registerLabels } from './labels'
 
 const PLUGIN = 'den-view'
@@ -19,10 +19,9 @@ const PANES: Record<string, { id: string; title: string }> = {
   context: { id: CONTEXT_PANE, title: CONTEXT_TITLE },
   messages: { id: MESSAGES_PANE, title: MESSAGES_TITLE },
   work: { id: WORK_PANE, title: WORK_TITLE },
-  home: { id: HOME_PANE, title: HOME_TITLE },
-  '': { id: HOME_PANE, title: HOME_TITLE },
+  settings: { id: SETTINGS_PANE, title: SETTINGS_TITLE },
 }
-export const USAGE = `/${COMMAND} decides: the open DECIDE: items; /${COMMAND} edits: the files this session edited; /${COMMAND} context: how full the context window is; /${COMMAND} messages: what other sessions, notifications and timers sent; /${COMMAND} work: the tool calls; /${COMMAND} alone: every pane and the focus switch.`
+export const USAGE = `/${COMMAND} decides: the open DECIDE: items; /${COMMAND} edits: the files this session edited; /${COMMAND} context: how full the context window is; /${COMMAND} messages: what other sessions, notifications and timers sent; /${COMMAND} work: the tool calls; /${COMMAND} settings: the focus switch; /${COMMAND} alone: every pane at once.`
 
 // Registers /NAME unless a command of that name comes from elsewhere (a
 // built-in, a skill, another plugin): then it says so and leaves it alone.
@@ -34,8 +33,8 @@ async function registerOwn($: EngineInterface, name: string): Promise<void> {
   }
   await $.command.register({
     name,
-    description: 'Open den-view: the home pane, or decides, edits, context, messages, work',
-    argumentHint: '[decides | edits | context | messages | work]',
+    description: 'Open den-view: every pane, or one of decides, edits, context, messages, work, settings',
+    argumentHint: '[decides | edits | context | messages | work | settings]',
   })
 }
 
@@ -57,6 +56,11 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: COMMAND }, async ($, e) => {
+    // Alone, as the band's Home button: every pane at once, as tabs.
+    if (e.args.trim() === '') {
+      await openAll($)
+      return { text: 'den-view panes opened.' }
+    }
     const pane = PANES[e.args.trim().toLowerCase()]
     if (pane === undefined) {
       return { text: USAGE }

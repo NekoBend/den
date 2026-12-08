@@ -33,16 +33,16 @@ const PANE = {
 
 
 // Focus mode (on from the start) leaves tool rows out of the transcript;
-// the tests of how those rows draw switch it off as the home pane does.
+// the tests of how those rows draw switch it off as the Settings pane does.
 async function focusOff($: Engine): Promise<void> {
   const home = await $.ui.mount({
     plugin: 'den-view',
     component: 'Pane',
-    requestId: 'den-view-home',
+    requestId: 'den-view-settings',
     surface: 'terminal',
-    props: { title: 'den-view', isFocused: false, bodyColumns: 80 },
+    props: { title: 'Settings', isFocused: false, bodyColumns: 80 },
   } as never)
-  await home.press({ key: 'home-focus' })
+  await home.press({ key: 'settings-focus' })
   await home.unmount()
 }
 

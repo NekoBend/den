@@ -16,9 +16,20 @@ test('/view decides and /view edits open their panes; anything else shows the us
   const run = (args: string) => $.command.run({ command: 'view', args } as never)
   expect((await run('decides')).text).toBe('DECIDE pane opened.')
   expect((await run(' Edits ')).text).toBe('Edited files pane opened.')
-  expect((await run('')).text).toBe('den-view pane opened.')
+  expect((await run('')).text).toBe('den-view panes opened.')
   expect((await run('other')).text).toBe(USAGE)
-  expect(opened).toEqual(['den-view-decides', 'den-view-edits', 'den-view-home'])
+  expect(opened).toEqual([
+    'den-view-decides',
+    'den-view-edits',
+    // Alone: every pane, DECIDE again in front.
+    'den-view-decides',
+    'den-view-messages',
+    'den-view-work',
+    'den-view-edits',
+    'den-view-context',
+    'den-view-settings',
+    'den-view-decides',
+  ])
 })
 
 test('/view is registered unless another source has the name', async ($, on) => {
