@@ -6,7 +6,7 @@ import { ensureSession, registerPersist } from './persist'
 import { loadTimes } from './times'
 import { EDITS_PANE, EDITS_TITLE, registerEdits } from './edit-view'
 import { MESSAGES_PANE, MESSAGES_TITLE, markInboxSeen, registerMessages } from './messages'
-import { SETTINGS_PANE, SETTINGS_TITLE, WORK_PANE, WORK_TITLE, openAll, registerWork } from './work'
+import { SETTINGS_PANE, SETTINGS_TITLE, WORK_PANE, WORK_TITLE, openAll, registerCloseAll, registerWork } from './work'
 import { registerLabels } from './labels'
 
 const PLUGIN = 'den-view'
@@ -79,5 +79,6 @@ export const register: Register = on => {
   registerContext(on)
   registerMessages(on)
   registerWork(on)
+  registerCloseAll(on)
   registerPersist(on)
 }

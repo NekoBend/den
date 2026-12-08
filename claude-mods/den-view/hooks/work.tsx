@@ -170,7 +170,16 @@ export function registerWork(on: On): void {
 // messages seen.
 export async function openAll($: EngineInterface): Promise<void> {
   await markInboxSeen($)
-  const panes = [
+  const panes = allPanes()
+  for (const pane of panes) {
+    await $.ui.open(pane)
+  }
+  await $.ui.open(panes[0] ?? { id: DECIDES_PANE, title: DECIDES_TITLE })
+}
+
+// The mod's panes, in the order Home opens them.
+function allPanes(): Array<{ id: string; title: string }> {
+  return [
     { id: DECIDES_PANE, title: DECIDES_TITLE },
     { id: MESSAGES_PANE, title: MESSAGES_TITLE },
     { id: WORK_PANE, title: WORK_TITLE },
@@ -178,8 +187,24 @@ export async function openAll($: EngineInterface): Promise<void> {
     { id: CONTEXT_PANE, title: CONTEXT_TITLE },
     { id: SETTINGS_PANE, title: SETTINGS_TITLE },
   ]
-  for (const pane of panes) {
-    await $.ui.open(pane)
-  }
-  await $.ui.open(panes[0] ?? { id: DECIDES_PANE, title: DECIDES_TITLE })
+}
+
+// The × on one of the mod's tabs closes them all, as Home opened them all.
+// Only the person's close does it: the mod's own closes come back here as
+// origin plugin and stop, and an unload is the engine's.
+export function othersToClose(origin: string, id: string): string[] {
+  const ids = allPanes().map(one => one.id)
+  return origin === 'person' && ids.includes(id) ? ids.filter(other => other !== id) : []
+}
+
+export function registerCloseAll(on: On): void {
+  on('ui.close', async ($, e, next) => {
+    const done = await next(e)
+    for (const id of othersToClose(e.origin.kind, e.id)) {
+      await $.ui.close({ id }).catch(() => undefined)
+    }
+    return done
+    // Whatever goes wrong here, the close the person asked for goes through:
+    // passed on if it was not yet, replayed if it was.
+  }).catch(($, e, next) => next(e))
 }

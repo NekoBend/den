@@ -1,3 +1,4 @@
+import { othersToClose } from '../hooks/work'
 import { expect, test } from 'claude-code/testing'
 import type { CommandInfo } from 'claude-code'
 
@@ -56,4 +57,17 @@ test('/view is registered unless another source has the name', async ($, on) => 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   expect(registered).toEqual(['view'])
   expect(toasts).toEqual(["/view is already user's; den-view did not register it."])
+})
+
+test("the person's × on one of den-view's tabs closes the rest; the mod's own close and another pane do not", () => {
+  expect(othersToClose('person', 'den-view-work')).toEqual([
+    'den-view-decides',
+    'den-view-messages',
+    'den-view-edits',
+    'den-view-context',
+    'den-view-settings',
+  ])
+  expect(othersToClose('plugin', 'den-view-work')).toEqual([])
+  expect(othersToClose('unload', 'den-view-work')).toEqual([])
+  expect(othersToClose('person', 'someone-else')).toEqual([])
 })
