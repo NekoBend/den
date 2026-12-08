@@ -5,6 +5,7 @@ import type { Decide } from '../types'
 
 import { CLAUDE_FRAME } from './labels'
 import { statusText } from './context'
+import { repoText } from './repo'
 import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen, recordInbox } from './messages'
 import { openAll } from './work'
 import { ensureSession } from './persist'
@@ -383,7 +384,10 @@ export function registerDecides(on: On): void {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const open = (await read($, items)).filter(one => !one.isDone)
     const unseen = await inboxUnseen($)
-    const status = e.surface === 'terminal' ? await statusText($) : undefined
+    const status =
+      e.surface === 'terminal'
+        ? [await repoText($), await statusText($)].filter(part => part !== undefined).join('  ') || undefined
+        : undefined
     const isTerminal = e.surface === 'terminal'
     // A survey asked above the prompt keeps the row to itself.
     if ((!isTerminal && open.length === 0 && unseen === 0) || e.props.hasSurvey) {

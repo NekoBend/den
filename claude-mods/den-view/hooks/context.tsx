@@ -15,6 +15,16 @@ const fill = atom({ plugin: 'den-view', key: 'contextFill' } as const, null, {
 const look = atom({ plugin: 'den-view', key: 'sessionLook' } as const, null, {
   shape: 'session-look-1',
 })
+// The plan's usage windows as the last response reported them (five_hour,
+// seven_day, a gateway's spend_limit), each with how much is used.
+const limits = atom({ plugin: 'den-view', key: 'usageLimits' } as const, [], { shape: 'usage-limits-1' })
+
+// A usage window as the band shows it: "5h 42%", "7d 10%".
+export function limitLine(windows: ReadonlyArray<{ kind: string; percentUsed: number }>): string | undefined {
+  const names: Record<string, string> = { five_hour: '5h', seven_day: '7d' }
+  const parts = windows.map(one => `${names[one.kind] ?? one.kind} ${Math.round(one.percentUsed)}%`)
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
 
 // The band's status: the model and effort, then the context fill, each part
 // left out until it is known: "Opus 5.5 · high · Context 42% (84k / 200k)".
@@ -33,7 +43,9 @@ export function statusLine(
 // them (it reads them while drawing, so a change redraws it).
 export async function statusText($: EngineInterface): Promise<string | undefined> {
   const known = await read($, look)
-  return statusLine(known?.model, known?.effort, await read($, fill))
+  const parts = [statusLine(known?.model, known?.effort, await read($, fill)), limitLine(await read($, limits))]
+  const shown = parts.filter((part): part is string => part !== undefined)
+  return shown.length > 0 ? shown.join(' · ') : undefined
 }
 
 // Tokens as the status line reads them: 840, 84k, 1.2M.
@@ -58,6 +70,10 @@ export function contextLine(context: { tokens?: number; window: number; percent?
 export function registerContext(on: On): void {
   on('session.measure', async ($, e, next) => {
     const measured = await next(e)
+    if (e.changed.includes('rateLimits')) {
+      const windows = e.rateLimits.map(one => ({ kind: one.kind, percentUsed: one.percentUsed }))
+      await update($, limits, () => windows)
+    }
     if (e.changed.includes('context')) {
       const { tokens, window, percent } = e.context
       await update($, fill, () =>

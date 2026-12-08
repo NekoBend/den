@@ -4,6 +4,7 @@ import { DECIDES_PANE, DECIDES_TITLE, registerDecides } from './decides'
 import { CONTEXT_PANE, CONTEXT_TITLE, registerContext } from './context'
 import { ensureSession, registerPersist } from './persist'
 import { loadTimes } from './times'
+import { refreshRepo, setRepoFolder } from './repo'
 import { EDITS_PANE, EDITS_TITLE, registerEdits } from './edit-view'
 import { MESSAGES_PANE, MESSAGES_TITLE, markInboxSeen, registerMessages } from './messages'
 import { SETTINGS_PANE, SETTINGS_TITLE, WORK_PANE, WORK_TITLE, openAll, registerCloseAll, registerWork } from './work'
@@ -51,6 +52,8 @@ export const register: Register = on => {
     $.ui.status(undefined)
     // After a reload the module's copy of the times starts empty.
     await loadTimes($)
+    setRepoFolder(e.cwd)
+    await refreshRepo($)
 
     return next(e)
   })

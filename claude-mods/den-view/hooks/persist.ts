@@ -6,6 +6,7 @@ import type { EditedFile } from '../types'
 import { resetDecides, restoreDecides, snapshotDecides } from './decides'
 import { resetInbox } from './messages'
 import { resetWork } from './work'
+import { refreshRepo } from './repo'
 import type { DecidesSnapshot } from './decides'
 import { resetFiles, restoreFiles, snapshotFiles } from './edit-view'
 import {
@@ -161,6 +162,7 @@ export function registerPersist(on: On): void {
     if (e.agentId === undefined) {
       await recordTurnEnd($, e.answer, e.durationMs)
       await saveSession($)
+      await refreshRepo($)
     }
     return done
   })
