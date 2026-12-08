@@ -48,6 +48,8 @@ export const register: Register = on => {
     cwd = e.cwd
     await registerOwn($, COMMAND)
     await ensureSession($)
+    // The status line an earlier version pinned: the band carries it now.
+    $.ui.status(undefined)
     // After a reload the module's copy of the times starts empty.
     await loadTimes($)
 

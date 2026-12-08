@@ -8,7 +8,14 @@ test('tokens and the status line read short', () => {
   expect(contextLine({ window: 200_000 })).toBeUndefined()
 })
 
-test('each context measurement sets the status line', async ($, on) => {
+const BAND = {
+  plugin: 'den-view',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: { hasSurvey: false, bodyColumns: 120 },
+} as const
+
+test('each context measurement shows in the band; the status line is no longer pinned', async ($, on) => {
   const lines: Array<string | undefined> = []
   on('ui.status', (_, e) => {
     lines.push(e.text)
@@ -17,7 +24,11 @@ test('each context measurement sets the status line', async ($, on) => {
   on('session.measure', (_, e) => ({ changed: e.changed }))
   await $.session.measure({ context: { tokens: 84_400, window: 200_000, percent: 42 }, rateLimits: [], changed: ['context'] })
   await $.session.measure({ context: { window: 200_000 }, rateLimits: [], changed: ['cost'] })
-  expect(lines).toEqual(['Context 42% (84k / 200k)'])
+  const band = await $.ui.mount(BAND as never)
+  expect(await band.find({ type: 'Text', text: /^Context 42% \(84k \/ 200k\) {2}/ })).toBeDefined()
+  expect(await band.find({ key: 'home' })).toBeDefined()
+  await band.unmount()
+  expect(lines).toEqual([])
 })
 
 test('the pane draws the fill and each category in use', async ($, on) => {
@@ -66,12 +77,7 @@ test('the pane draws the fill and each category in use', async ($, on) => {
   await pane.unmount()
 })
 
-test('the status line carries the model and the effort of the last turn, then the context fill', async ($, on) => {
-  const lines: Array<string | undefined> = []
-  on('ui.status', (_, e) => {
-    lines.push(e.text)
-    return { value: undefined }
-  })
+test('the band carries the model and the effort of the last turn, then the context fill', async ($, on) => {
   on('session.measure', (_, e) => ({ changed: e.changed }))
   on('session.model', () => ({ value: 'Opus 5.5' }))
   on('classic.Stop', () => ({}))
@@ -79,7 +85,9 @@ test('the status line carries the model and the effort of the last turn, then th
   await $.classic.Stop({ stop_hook_active: false, effort: { level: 'high' } } as never)
   // A subagent's turn end changes nothing.
   await $.classic.Stop({ stop_hook_active: false, agent_id: 'a1', effort: { level: 'low' } } as never)
-  expect(lines).toEqual(['Context 6% (57k / 1.0M)', 'Opus 5.5 · high · Context 6% (57k / 1.0M)'])
+  const band = await $.ui.mount(BAND as never)
+  expect(await band.find({ type: 'Text', text: /^Opus 5\.5 · high · Context 6% \(57k \/ 1\.0M\) {2}/ })).toBeDefined()
+  await band.unmount()
   expect(statusLine('Opus 5.5', undefined, null)).toBe('Opus 5.5')
   expect(statusLine(undefined, undefined, null)).toBeUndefined()
 })

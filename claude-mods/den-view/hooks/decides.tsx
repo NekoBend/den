@@ -4,7 +4,9 @@ import type { EngineInterface, On, RenderElement } from 'claude-code'
 import type { Decide } from '../types'
 
 import { CLAUDE_FRAME } from './labels'
+import { statusText } from './context'
 import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen, recordInbox } from './messages'
+import { HOME_PANE, HOME_TITLE } from './work'
 import { ensureSession } from './persist'
 import { clockTime, recordTimes, shortDuration, timeOf, turnEndOf } from './times'
 import { drawLabel, drawLabeled, ruled } from './draw'
@@ -365,26 +367,52 @@ export function registerDecides(on: On): void {
 
   // The band above the prompt: how many are open, and the newest one's first
   // line; nothing while none is open.
+  // The band above the prompt. On the terminal it is always there: the
+  // model, effort and context fill, the open items and the messages not yet
+  // seen on the left; on the right a Home button (every pane and the focus
+  // switch) and the List and Messages buttons when they have something.
+  // Elsewhere it shows only when there are items or messages.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const open = (await read($, items)).filter(one => !one.isDone)
     const unseen = await inboxUnseen($)
+    const status = e.surface === 'terminal' ? await statusText($) : undefined
+    const isTerminal = e.surface === 'terminal'
     // A survey asked above the prompt keeps the row to itself.
-    if ((open.length === 0 && unseen === 0) || e.props.hasSurvey) {
+    if ((!isTerminal && open.length === 0 && unseen === 0) || e.props.hasSurvey) {
       return next(e)
     }
     const { Box, Button, Text } = $.ui.resolve(e)
     const newest = open[open.length - 1]
     const title = newest ? titleOf(newest.text) : ''
     const needed = open.filter(one => isNeeded(one.text)).length
+    const buttons = [
+      ...(unseen > 0
+        ? [
+            <Button
+              key="messages"
+              label="Messages"
+              onPress={async () => {
+                await markInboxSeen($)
+                await $.ui.open({ id: MESSAGES_PANE, title: MESSAGES_TITLE })
+              }}
+            />,
+          ]
+        : []),
+      ...(open.length > 0
+        ? [<Button key="open" label="List" onPress={() => $.ui.open({ id: DECIDES_PANE, title: DECIDES_TITLE })} />]
+        : []),
+      ...(isTerminal
+        ? [<Button key="home" label="Home" onPress={() => $.ui.open({ id: HOME_PANE, title: HOME_TITLE })} />]
+        : []),
+    ]
 
     // One line: the text takes the room the buttons leave and is cut with an
     // ellipsis by the surface, which counts wide characters as two cells.
-    // Messages from other senders, kept out of the transcript, are counted
-    // here until their pane is opened.
     return (
       <Box flexDirection="row">
         <Box flexGrow={1} flexShrink={1}>
           <Text wrap="truncate-end">
+            {status !== undefined && <Text dimColor>{status}  </Text>}
             {unseen > 0 && <Text color="magenta">Messages: {unseen} </Text>}
             {open.length > 0 && <Text color="yellow">{openLine(open.length - needed, needed)}</Text>}
             {newest && (
@@ -398,24 +426,7 @@ export function registerDecides(on: On): void {
             )}
           </Text>
         </Box>
-        {unseen > 0 && (
-          <Button
-            key="messages"
-            label="Messages"
-            onPress={async () => {
-              await markInboxSeen($)
-              await $.ui.open({ id: MESSAGES_PANE, title: MESSAGES_TITLE })
-            }}
-          />
-        )}
-        {unseen > 0 && open.length > 0 && <Text> </Text>}
-        {open.length > 0 && (
-          <Button
-            key="open"
-            label="List"
-            onPress={() => $.ui.open({ id: DECIDES_PANE, title: DECIDES_TITLE })}
-          />
-        )}
+        {buttons.flatMap((button, i) => (i === 0 ? [button] : [<Text key={`gap-${i}`}> </Text>, button]))}
       </Box>
     )
   })

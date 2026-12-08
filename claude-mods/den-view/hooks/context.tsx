@@ -16,7 +16,7 @@ const look = atom({ plugin: 'den-view', key: 'sessionLook' } as const, null, {
   shape: 'session-look-1',
 })
 
-// The status line: the model and effort, then the context fill, each part
+// The band's status: the model and effort, then the context fill, each part
 // left out until it is known: "Opus 5.5 · high · Context 42% (84k / 200k)".
 export function statusLine(
   model: string | undefined,
@@ -29,10 +29,11 @@ export function statusLine(
   return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
-// Draws the status line from what is known now.
-async function showStatus($: EngineInterface): Promise<void> {
+// The model, effort and context fill as the band above the prompt shows
+// them (it reads them while drawing, so a change redraws it).
+export async function statusText($: EngineInterface): Promise<string | undefined> {
   const known = await read($, look)
-  $.ui.status(statusLine(known?.model, known?.effort, await read($, fill)))
+  return statusLine(known?.model, known?.effort, await read($, fill))
 }
 
 // Tokens as the status line reads them: 840, 84k, 1.2M.
@@ -51,8 +52,8 @@ export function contextLine(context: { tokens?: number; window: number; percent?
   return `Context ${context.percent}% (${shortTokens(context.tokens)} / ${shortTokens(context.window)})`
 }
 
-// How full the context window is: a status line under the prompt (with the
-// model and effort) that follows each measurement, and a pane with the window broken down as
+// How full the context window is: shown in the band above the prompt (with
+// the model and effort), following each measurement, and a pane with the window broken down as
 // /context breaks it (estimated locally: no request is sent).
 export function registerContext(on: On): void {
   on('session.measure', async ($, e, next) => {
@@ -62,7 +63,6 @@ export function registerContext(on: On): void {
       await update($, fill, () =>
         tokens === undefined || percent === undefined ? null : { tokens, window, percent },
       )
-      await showStatus($)
     }
     return measured
   })
@@ -77,8 +77,7 @@ export function registerContext(on: On): void {
         const model = await $.session.model()
         const effort = e.effort?.level
         await update($, look, () => ({ model, ...(effort === undefined ? {} : { effort }) }))
-        await showStatus($)
-      } catch {
+        } catch {
         // No model to read: the status line keeps what it had.
       }
     }
