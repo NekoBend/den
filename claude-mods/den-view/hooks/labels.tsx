@@ -40,13 +40,6 @@ export function labelFor(
 // The theme colors of the frames round the person's rows and Claude's.
 export const USER_FRAME = 'suggestion'
 export const CLAUDE_FRAME = 'claude'
-// The backgrounds under the person's rows and Claude's replies: dark tints
-// off a dark terminal's own ground, blue for the person, red for Claude, so
-// the two read apart at a glance. Strong enough that tmux's 256 colors
-// (where #1c2633 and #2b1f24 fell onto the ground itself) keep them apart:
-// these land on 256-color 17 (dark blue) and 52 (dark red) at the nearest.
-export const USER_BACKGROUND = '#00005f'
-export const CLAUDE_BACKGROUND = '#5f0000'
 
 // Each sender's tag color on the terminal: the person's and Claude's are their
 // frames' theme colors; the rest are plain terminal colors, one per kind, so
@@ -85,11 +78,7 @@ export function registerLabels(on: On): void {
     if (e.surface === 'terminal' && isPersons) {
       // Ruled as Claude's replies are: who and when on the rule over it.
       const { Box, Text } = $.ui.resolve(e)
-      return ruled(
-        { Box, Text },
-        { color: USER_FRAME, head, columns: e.viewport?.columns, background: USER_BACKGROUND },
-        await next(e),
-      )
+      return ruled({ Box, Text }, { color: USER_FRAME, head, columns: e.viewport?.columns }, await next(e))
     }
     const color = tagColor(e.props.origin.kind)
     // Another sender's row has its own pane (/view messages): the terminal's

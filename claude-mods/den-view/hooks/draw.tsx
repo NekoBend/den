@@ -8,11 +8,11 @@ type Ui = Pick<Elements['terminal'], 'Box' | 'Markdown' | 'Text'>
 // when given, and a rule under it, each with its ends bent inward. A boxed frame put a border character at the
 // start and end of each line, which text copied from the terminal carried
 // along. The rules are as wide as the terminal (its columns, less a margin),
-// or 80 columns where the surface does not say. A background, when given,
-// is laid under the content between the rules.
+// or 80 columns where the surface does not say. No background: under tmux
+// one painted the whole reply in a bright color that hid the labels.
 export function ruled(
   ui: Pick<Elements['terminal'], 'Box' | 'Text'>,
-  look: { color?: string; head?: string; columns?: number; marginTop?: number; background?: string },
+  look: { color?: string; head?: string; columns?: number; marginTop?: number },
   inner: RenderElement,
 ): RenderElement {
   const { Box, Text } = ui
@@ -29,13 +29,7 @@ export function ruled(
         {'─'.repeat(Math.max(0, width - 2 - [...lead].length))}
         {'╮'}
       </Text>
-      {look.background === undefined ? (
-        inner
-      ) : (
-        <Box flexDirection="column" backgroundColor={look.background}>
-          {inner}
-        </Box>
-      )}
+      {inner}
       <Text {...paint} wrap="truncate-end">
         {'╰'}
         {'─'.repeat(width - 2)}

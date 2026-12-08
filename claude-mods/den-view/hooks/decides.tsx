@@ -3,7 +3,7 @@ import type { EngineInterface, On, RenderElement } from 'claude-code'
 
 import type { Decide } from '../types'
 
-import { CLAUDE_BACKGROUND, CLAUDE_FRAME } from './labels'
+import { CLAUDE_FRAME } from './labels'
 import { statusText } from './context'
 import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen, recordInbox } from './messages'
 import { HOME_PANE, HOME_TITLE } from './work'
@@ -293,7 +293,7 @@ export function registerDecides(on: On): void {
     const frame = (inner: RenderElement): RenderElement =>
       ruled(
         { Box, Text },
-        { color: CLAUDE_FRAME, columns: e.viewport?.columns, background: CLAUDE_BACKGROUND, ...(head ? { head } : {}) },
+        { color: CLAUDE_FRAME, columns: e.viewport?.columns, ...(head ? { head } : {}) },
         inner,
       )
     // The frame and its Claude header open a reply, so the engine's bullet
