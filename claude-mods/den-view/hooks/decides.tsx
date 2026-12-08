@@ -6,7 +6,7 @@ import type { Decide } from '../types'
 import { CLAUDE_FRAME } from './labels'
 import { ensureSession } from './persist'
 import { clockTime, recordTimes, timeOf } from './times'
-import { drawLabel, drawLabeled } from './draw'
+import { drawLabel, drawLabeled, ruled } from './draw'
 
 import { LABEL_COLORS, answeredItems, isNeeded, itemsOf, labelParts, spacedLabels, recommendedOf, replyDraft, replyOf, segmentsOf, splitDecide, tagOf, titleOf } from './extract'
 
@@ -274,12 +274,11 @@ export function registerDecides(on: On): void {
     // A reply's first block says who and when: Claude and the time it was
     // stored, when the mod saw it.
     const at = e.props.isFirstOfReply ? await timeOf($, e.props.text) : undefined
-    const frame = (inner: RenderElement): RenderElement => (
-      <Box flexDirection="column" borderStyle="round" borderColor={CLAUDE_FRAME} paddingX={1}>
-        {e.props.isFirstOfReply && <Text color={CLAUDE_FRAME}>Claude{at === undefined ? '' : ` ${at}`}</Text>}
-        {inner}
-      </Box>
-    )
+    // Between rules, no side lines, so a copied reply carries no border; the
+    // first block's rule says who and when.
+    const head = e.props.isFirstOfReply ? `Claude${at === undefined ? '' : ` ${at}`}` : undefined
+    const frame = (inner: RenderElement): RenderElement =>
+      ruled({ Box, Text }, { color: CLAUDE_FRAME, columns: e.viewport?.columns, ...(head ? { head } : {}) }, inner)
     // The frame and its Claude header open a reply, so the engine's bullet
     // goes: it marked only replies whose first paragraph the engine drew, not
     // one opening with a label or a DECIDE the mod drew.

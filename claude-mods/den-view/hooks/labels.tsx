@@ -1,3 +1,4 @@
+import { ruled } from './draw'
 import { timeOf } from './times'
 import type { On } from 'claude-code'
 
@@ -74,14 +75,9 @@ export function registerLabels(on: On): void {
     const head = at === undefined ? label : `${label} ${at}`
     const isPersons = e.props.origin.kind === 'composer' || e.props.origin.kind === 'bridge'
     if (e.surface === 'terminal' && isPersons) {
-      // Framed as Claude's replies are: who and when at the frame's top left.
+      // Ruled as Claude's replies are: who and when on the rule over it.
       const { Box, Text } = $.ui.resolve(e)
-      return (
-        <Box flexDirection="column" borderStyle="round" borderColor={USER_FRAME} paddingX={1}>
-          <Text color={USER_FRAME}>{head}</Text>
-          {await next(e)}
-        </Box>
-      )
+      return ruled({ Box, Text }, { color: USER_FRAME, head, columns: e.viewport?.columns }, await next(e))
     }
     const color = tagColor(e.props.origin.kind)
     if (e.surface === 'terminal' && head !== undefined && color !== undefined) {
@@ -119,24 +115,15 @@ export function registerLabels(on: On): void {
     return next(e)
   })
 
-  // A slash command's output row: on the terminal, in a dim frame (red when
-  // the command failed); the engine draws the output inside as before. The
-  // command's own line stands right above it, so the frame names nothing.
+  // A slash command's output row: on the terminal, between dim rules (red
+  // when the command failed); the engine draws the output between them. The
+  // command's own line stands right above it, so the rules name nothing.
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
     if (e.surface !== 'terminal') {
       return next(e)
     }
-    const { Box } = $.ui.resolve(e)
-    return (
-      <Box
-        flexDirection="column"
-        borderStyle="round"
-        borderDimColor={!e.props.isErrored}
-        {...(e.props.isErrored ? { borderColor: 'red' } : {})}
-        paddingX={1}
-      >
-        {await next(e)}
-      </Box>
-    )
+    const { Box, Text } = $.ui.resolve(e)
+    const look = { columns: e.viewport?.columns, ...(e.props.isErrored ? { color: 'red' } : {}) }
+    return ruled({ Box, Text }, look, await next(e))
   })
 }

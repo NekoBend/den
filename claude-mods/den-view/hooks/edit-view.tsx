@@ -3,6 +3,7 @@ import type { EngineInterface, On } from 'claude-code'
 
 import type { EditedFile } from '../types'
 
+import { ruled } from './draw'
 import { EDIT_TOOLS, countResult, countsText, diffSource, editedPath, shownPath } from './edits'
 
 export const EDITS_PANE = 'den-view-edits'
@@ -88,24 +89,15 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     const path = editedPath(e.props.tool, e.props.input)
     if (path === undefined || key === undefined) {
       // Another tool's row (a command, a search, an agent): on the terminal
-      // framed round it, Bash in the theme's shell color, the rest dim, red
-      // when it failed; the engine draws the row inside.
+      // between rules, Bash in the theme's shell color, the rest dim, red
+      // when it failed; the engine draws the row between them.
       if (e.surface !== 'terminal') {
         return next(e)
       }
-      const { Box } = $.ui.resolve(e)
+      const { Box, Text } = $.ui.resolve(e)
       const color = e.props.isErrored ? 'red' : e.props.tool === 'Bash' ? 'bashBorder' : undefined
-      return (
-        <Box
-          flexDirection="column"
-          borderStyle="round"
-          borderDimColor={color === undefined}
-          {...(color === undefined ? {} : { borderColor: color })}
-          paddingX={1}
-        >
-          {await next(e)}
-        </Box>
-      )
+      const look = { columns: e.viewport?.columns, ...(color === undefined ? {} : { color }) }
+      return ruled({ Box, Text }, look, await next(e))
     }
     const short = shownPath(path, cwd())
     const output = e.props.output as { structuredPatch?: unknown; type?: unknown; content?: unknown } | undefined
@@ -130,8 +122,10 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     // took the same click and flipped it back (the owner saw the two fight),
     // so the frame has none.
     const isOpen = e.props.isExpanded ?? false
-    return (
-      <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1} marginTop={1} width="100%">
+    return ruled(
+      { Box, Text },
+      { color: 'cyan', columns: e.viewport?.columns, marginTop: 1 },
+      <Box flexDirection="column">
         <Text wrap="truncate-end">
           <Text color="cyan" bold>
             {e.props.tool}
@@ -155,7 +149,7 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
           ) : (
             <Code source={diffSource(output.structuredPatch)} path={path} format="diff" />
           ))}
-      </Box>
+      </Box>,
     )
   })
 

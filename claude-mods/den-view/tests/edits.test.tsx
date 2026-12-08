@@ -71,7 +71,8 @@ test('a finished edit draws as one frame, open or folded as the engine has the r
     props: { tool_use_id: `t-${tool}`, tool, input, isRunning: output === undefined, isErrored: false, isInterrupted: false, isExpanded, output },
   }) as const
   const open = await $.ui.mount(row('Edit', { file_path: '/workspace/den/a.ts' }, { filePath: '/workspace/den/a.ts', structuredPatch: PATCH }, true) as never)
-  expect(await open.drawn()).toMatchObject({ type: 'Box', props: { borderStyle: 'round' } })
+  expect(await open.find({ type: 'Text', text: /^─+$/ })).toMatchObject({ props: { color: 'cyan' } })
+  expect(JSON.stringify(await open.drawn())).not.toMatch(/borderStyle/)
   expect(await open.find({ type: 'Text', text: /^Edit den\/a\.ts {2}\+2 -1$/ })).toBeDefined()
   expect(await open.find({ type: 'Code' })).toMatchObject({ props: { format: 'diff' } })
   expect(await open.find({ type: 'Button' })).toBeUndefined()
