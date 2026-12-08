@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
-import { answeredNumbers, extractNeeded, itemsOf, labelParts, spacedLabels, recommendedOf, splitDecide, extractDecides, replyDraft } from '../hooks/extract'
+import { LABEL_COLORS, answeredNumbers, extractNeeded, itemsOf, labelParts, spacedLabels, recommendedOf, splitDecide, extractDecides, replyDraft } from '../hooks/extract'
 import { openLine } from '../hooks/decides'
 
 test('a DECIDE runs through its ending, or to the next label', async () => {
@@ -414,6 +414,8 @@ test('in the transcript each DECIDE is folded to its number and first line; the 
   ])
   // Folded from the start, open or not.
   expect(await row.find({ type: 'Text', text: /^D2 DECIDE: two$/ })).toBeDefined()
+  // The folded line's DECIDE: is colored as the label is everywhere.
+  expect(await row.find({ type: 'Text', text: /^DECIDE:$/ })).toMatchObject({ props: { color: LABEL_COLORS.DECIDE, bold: true } })
   expect(await row.find({ type: 'Markdown', text: /^two\n- A: x/ })).toBeUndefined()
   await row.press({ key: 'fold-rt:1' })
   expect(await row.find({ type: 'Markdown', text: /^two\n- A: x/ })).toBeDefined()
@@ -540,8 +542,12 @@ test('labeled paragraphs in a reply are drawn with the label colored, the prose 
     component: 'AssistantMessage',
     props: { text, isFirstOfReply: true },
   })
-  expect(await row.find({ type: 'Text', text: 'OBSERVED:' })).toMatchObject({ props: { color: 'green', bold: true } })
-  expect(await row.find({ type: 'Text', text: 'NEEDED:' })).toMatchObject({ props: { color: 'magenta' } })
+  expect(await row.find({ type: 'Text', text: 'OBSERVED:' })).toMatchObject({ props: { color: LABEL_COLORS.OBSERVED, bold: true } })
+  expect(await row.find({ type: 'Text', text: 'NEEDED:' })).toMatchObject({ props: { color: LABEL_COLORS.NEEDED } })
+  // Each label its own hue, given as a value tmux keeps apart.
+  const hues = Object.values(LABEL_COLORS)
+  expect(new Set(hues).size).toBe(hues.length)
+  expect(hues.every(hue => /^#[0-9a-f]{6}$/.test(hue))).toBe(true)
   expect(await row.find({ type: 'Markdown', text: 'it is 3 (a.py:4).' })).toBeDefined()
   expect(await row.find({ type: 'Markdown', text: '- y' })).toBeDefined()
   await row.unmount()

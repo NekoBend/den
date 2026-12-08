@@ -344,7 +344,15 @@ export function registerDecides(on: On): void {
                   D{item.n}
                 </Text>
                 {item.isDone ? ' (done)' : ''}
-                {isFolded ? ` ${firstLine(item.text)}` : ''}
+                {isFolded && (
+                  <Text>
+                    {' '}
+                    <Text color={LABEL_COLORS.DECIDE} bold>
+                      DECIDE:
+                    </Text>{' '}
+                    {titleOf(item.text)}
+                  </Text>
+                )}
               </Text>
             </Box>
             <Button
