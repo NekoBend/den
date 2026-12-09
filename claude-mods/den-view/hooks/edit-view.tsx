@@ -135,8 +135,16 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     FRAME_EDITS && surface === 'terminal' && !isErrored
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    // Focus: the row is in the work pane, not the transcript (ctrl+o shows it).
-    if (e.surface === 'terminal' && !e.props.isRunning && (await isFocus($))) {
+    // Focus: a finished call's row is in the work pane, not the transcript.
+    // A call that failed or was interrupted stays, with what the engine says
+    // of it: the work pane keeps no output.
+    if (
+      e.surface === 'terminal' &&
+      !e.props.isRunning &&
+      !e.props.isErrored &&
+      !e.props.isInterrupted &&
+      (await isFocus($))
+    ) {
       const { Box } = $.ui.resolve(e)
       return <Box />
     }
@@ -211,8 +219,15 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // each edit draws as its own framed row. A group that also reads, searches
   // or runs commands stays one line.
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
-    // Focus: a finished group's line is in the work pane too.
-    if (e.surface === 'terminal' && !e.props.isActive && !e.props.isExpanded && (await isFocus($))) {
+    // Focus: a finished group's line is in the work pane too, when it holds
+    // calls alone and none failed (isCallsOnly); any other group stays.
+    if (
+      e.surface === 'terminal' &&
+      !e.props.isActive &&
+      !e.props.isExpanded &&
+      e.props.isCallsOnly === true &&
+      (await isFocus($))
+    ) {
       const { Box } = $.ui.resolve(e)
       return <Box />
     }
@@ -228,7 +243,8 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // The result row under an edit, where the terminal draws one apart: nothing
   // where its ToolUse drew the frame, else the engine's, the path made short.
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
-    if (e.surface === 'terminal' && !e.props.isExpanded && (await isFocus($))) {
+    // Focus: a result row is left out unless it reports a failure.
+    if (e.surface === 'terminal' && !e.props.isExpanded && !e.props.isErrored && (await isFocus($))) {
       const { Box } = $.ui.resolve(e)
       return <Box />
     }

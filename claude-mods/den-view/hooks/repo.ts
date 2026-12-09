@@ -33,11 +33,20 @@ export function setRepoFolder(cwd: string): void {
 // Reads the working copy again (vcs.detect, then vcs.status). Called at the
 // session's start and at each main-loop turn's end, never while drawing.
 export async function refreshRepo($: EngineInterface): Promise<void> {
-  if (folder === undefined) {
+  // The session's folder now: a /cd or a worktree move changes it, so it is
+  // asked each time; the folder session.start gave stands in where the
+  // engine cannot say.
+  let path = folder
+  try {
+    path = await $.session.cwd()
+  } catch {
+    // The start's folder, if any.
+  }
+  if (path === undefined) {
     return
   }
   try {
-    const copy = await $.vcs.detect({ path: folder })
+    const copy = await $.vcs.detect({ path })
     if (copy === null) {
       await update($, repo, () => null)
       return

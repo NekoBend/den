@@ -22,7 +22,10 @@ export const OTHER_SENDERS = new Set([
 export type InboxEntry = { id: string; kind: string; from: string; text: string; at: number }
 
 const inbox = atom({ plugin: 'den-view', key: 'inbox' } as const, [], { shape: 'inbox-1' })
-// How many entries the person has seen: those there when the pane last opened.
+// How many entries ever arrived, and how many of them the person has seen
+// (those that had arrived when the pane last opened). Counted apart from the
+// kept list, which stops growing at KEEP.
+const inboxArrived = atom({ plugin: 'den-view', key: 'inboxArrived' } as const, 0)
 const inboxSeen = atom({ plugin: 'den-view', key: 'inboxSeen' } as const, 0)
 const KEEP = 200
 const MAX_TEXT = 4000
@@ -33,23 +36,39 @@ const openMessages = atom({ plugin: 'den-view', key: 'openMessages' } as const, 
   shape: 'open-messages-1',
 })
 
-// A row's text as the pane shows it: a notification's summary when it has
-// one, the engine's markup taken out, blank runs folded.
+// A delivery's envelope: the first opening <...-message ...> tag, and the
+// last closing tag of that name, so an envelope quoted inside the message
+// stays part of its body.
+function envelope(raw: string): { attrs: string; body: string } | undefined {
+  const open = /<([a-z-]+-message)\b([^>]*)>/.exec(raw)
+  if (open?.[1] === undefined) {
+    return undefined
+  }
+  const close = `</${open[1]}>`
+  const end = raw.lastIndexOf(close)
+  const start = open.index + open[0].length
+  if (end < start) {
+    return undefined
+  }
+  return { attrs: open[2] ?? '', body: raw.slice(start, end) }
+}
+
+// A row's text as the pane shows it: a delivery's message as written (the
+// envelope and the engine's lines around it left out, the body's own markup
+// kept), else a notification's summary, else the row with its tags taken
+// out; blank runs folded.
 export function inboxText(raw: string): string {
-  // The message itself: what a delivery's envelope (<cross-session-message>,
-  // <agent-message>, any <...-message>) holds, without the engine's lines
-  // around it (who sent it, how to treat it); else a notification's summary;
-  // else the whole row.
-  const enveloped = /<([a-z-]+-message)\b[^>]*>([\s\S]*?)<\/\1>/.exec(raw)?.[2]
+  const wrapped = envelope(raw)
   const summary = /<summary>([\s\S]*?)<\/summary>/.exec(raw)?.[1]
-  const body = (enveloped ?? summary ?? raw).replace(/<\/?[a-zA-Z][^>]*>/g, '')
+  const body = wrapped?.body ?? summary ?? raw.replace(/<\/?[a-zA-Z][^>]*>/g, '')
   return body.replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT)
 }
 
-// The sender's name where the row's own markup gives one (from-name, or a
-// from attribute), else the kind of sender.
+// The sender's name where the envelope's own attributes give one (from-name,
+// or from), else the kind of sender.
 export function inboxFrom(raw: string, kind: string): string {
-  const named = /from-name="([^"]+)"/.exec(raw)?.[1] ?? /\bfrom="([^"]+)"/.exec(raw)?.[1]
+  const attrs = envelope(raw)?.attrs ?? ''
+  const named = /from-name="([^"]+)"/.exec(attrs)?.[1] ?? /\bfrom="([^"]+)"/.exec(attrs)?.[1]
   if (named) {
     return named
   }
@@ -82,22 +101,27 @@ export async function recordInbox($: EngineInterface, e: SessionAppendInput): Pr
     // No clock: the entry goes without a time.
   }
   const entry: InboxEntry = { id: e.uuid, kind: e.origin.kind, from: inboxFrom(raw, e.origin.kind), text: inboxText(raw), at }
+  const isNew = !(await read($, inbox)).some(one => one.id === entry.id)
   await update($, inbox, list => [...list.filter(one => one.id !== entry.id), entry].slice(-KEEP))
+  if (isNew) {
+    await update($, inboxArrived, n => n + 1)
+  }
 }
 
 // How many entries came since the pane last opened.
 export async function inboxUnseen($: EngineInterface): Promise<number> {
-  return Math.max(0, (await read($, inbox)).length - (await read($, inboxSeen)))
+  return Math.max(0, (await read($, inboxArrived)) - (await read($, inboxSeen)))
 }
 
 // Marks every entry seen: when the pane opens.
 export async function markInboxSeen($: EngineInterface): Promise<void> {
-  const count = (await read($, inbox)).length
+  const count = await read($, inboxArrived)
   await update($, inboxSeen, () => count)
 }
 
 export async function resetInbox($: EngineInterface): Promise<void> {
   await update($, inbox, () => [])
+  await update($, inboxArrived, () => 0)
   await update($, inboxSeen, () => 0)
 }
 

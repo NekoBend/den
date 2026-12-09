@@ -188,7 +188,17 @@ test("the reply that ended a turn carries the turn's length and end; the engine'
     lines.push(`${e.props.word} ${e.props.durationMs}`)
     return next(e)
   })
+  // The turn's final text, stored as a reply block, then the turn's end.
+  await $.session.append({
+    message: { type: 'assistant', role: 'assistant', content: [{ type: 'text', text: 'All done.' }] },
+    door: 'model',
+    origin: { kind: 'model', model: 'claude' },
+    uuid: 'a9',
+  } as never)
   await $.turn.complete({ answer: 'All done.', durationMs: 2_000, isAborted: false, turnId: 't1', reason: 'answer' } as never)
+  // Review A-mods-den-view-275-4: a turn whose final text no block holds
+  // keeps the engine's line.
+  await $.turn.complete({ answer: 'Never stored.', durationMs: 7_000, isAborted: false, turnId: 't2', reason: 'answer' } as never)
   const reply = await $.ui.mount({
     plugin: 'den-view',
     surface: 'terminal',
@@ -204,12 +214,12 @@ test("the reply that ended a turn carries the turn's length and end; the engine'
       component: 'TurnDuration',
       props: { word: 'Cooked', durationMs, ...extra },
     } as never)
-  for (const props of [[2_000, {}], [9_000, {}], [2_000, { waitingFor: { agents: 1, workflows: 0 } }]] as const) {
+  for (const props of [[2_000, {}], [9_000, {}], [7_000, {}], [2_000, { waitingFor: { agents: 1, workflows: 0 } }]] as const) {
     const ui = await line(props[0], props[1])
     await ui.unmount()
   }
   // Placed on the heading: left out. Another turn's line, or one waiting on
   // agents: the engine's.
-  expect(lines).toEqual(['Cooked 9000', 'Cooked 2000'])
+  expect(lines).toEqual(['Cooked 9000', 'Cooked 7000', 'Cooked 2000'])
   expect(shortDuration(64_000)).toBe('1m 4s')
 })

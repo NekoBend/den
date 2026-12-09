@@ -236,3 +236,39 @@ test("the work pane lines its columns up and folds each command to a line until 
   expect(whole?.props.wrap).toBeUndefined()
   await pane.unmount()
 })
+
+test('review A-mods-den-view-275-1: focus keeps a failed or interrupted row, an errored result, and a group that is not calls alone', async ($, on) => {
+  const row = (id: string, extra: Record<string, unknown>) =>
+    ({
+      plugin: 'den-view',
+      surface: 'terminal',
+      component: 'ToolUse',
+      requestId: id,
+      props: { tool_use_id: id, tool: 'Bash', input: { command: 'false' }, isRunning: false, isErrored: false, isInterrupted: false, isExpanded: true, output: { stdout: '' }, ...extra },
+    }) as const
+  for (const extra of [{ isErrored: true }, { isInterrupted: true }]) {
+    const ui = await $.ui.mount(row(`r-${Object.keys(extra)[0]}`, extra) as never)
+    expect(await ui.keepsBeneath()).toBe(true)
+    await ui.unmount()
+  }
+  const result = await $.ui.mount({
+    plugin: 'den-view',
+    surface: 'terminal',
+    component: 'ToolResult',
+    requestId: 'r-res',
+    props: { tool_use_id: 'r-res', tool: 'Bash', output: { stdout: '' }, isErrored: true, isExpanded: false },
+  } as never)
+  expect(await result.keepsBeneath()).toBe(true)
+  await result.unmount()
+  const call = { tool_use_id: 'c1', tool: 'Read', input: {}, isRunning: false, isErrored: false }
+  for (const [isCallsOnly, isKept] of [[true, false], [false, true]] as const) {
+    const group = await $.ui.mount({
+      plugin: 'den-view',
+      surface: 'terminal',
+      component: 'ToolGroup',
+      props: { calls: [call], isActive: false, isExpanded: false, isCallsOnly },
+    } as never)
+    expect(await group.keepsBeneath()).toBe(isKept)
+    await group.unmount()
+  }
+})

@@ -163,7 +163,14 @@ export async function isTurnOnHeading($: EngineInterface, durationMs: number): P
   const list = await read($, turnEnds)
   const same = list.filter(one => one.durationMs === durationMs)
   const only = same.length === 1 ? same[0] : undefined
-  return only !== undefined && list.filter(one => one.key === only.key).length === 1
+  if (only === undefined || list.filter(one => one.key === only.key).length !== 1) {
+    return false
+  }
+  // The turn's final text was stored as a reply block of its own, once (a
+  // heading finds its turn by that block's text); a turn whose final text no
+  // block holds keeps the engine's line.
+  const blocks = (await read($, times)).filter(one => one.key === only.key)
+  return blocks.length === 1
 }
 
 export async function snapshotTurnEnds($: EngineInterface): Promise<TurnEnd[]> {
