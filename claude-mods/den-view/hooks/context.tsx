@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { On } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 
 export const CONTEXT_PANE = 'den-view-context'
 export const CONTEXT_TITLE = 'Context'
@@ -8,6 +8,45 @@ export const CONTEXT_TITLE = 'Context'
 const fill = atom({ plugin: 'den-view', key: 'contextFill' } as const, null, {
   shape: 'context-fill-1',
 })
+
+// The model and effort the main loop last ran at: the model as /model shows
+// it, the effort level the engine's Stop hook reported for the turn (absent
+// on a model without effort, and before the first turn ends).
+const look = atom({ plugin: 'den-view', key: 'sessionLook' } as const, null, {
+  shape: 'session-look-1',
+})
+// The plan's usage windows as the last response reported them (five_hour,
+// seven_day, a gateway's spend_limit), each with how much is used.
+const limits = atom({ plugin: 'den-view', key: 'usageLimits' } as const, [], { shape: 'usage-limits-1' })
+
+// A usage window as the band shows it: "5h 42%", "7d 10%".
+export function limitLine(windows: ReadonlyArray<{ kind: string; percentUsed: number }>): string | undefined {
+  const names: Record<string, string> = { five_hour: '5h', seven_day: '7d' }
+  const parts = windows.map(one => `${names[one.kind] ?? one.kind} ${Math.round(one.percentUsed)}%`)
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
+// The band's status: the model and effort, then the context fill, each part
+// left out until it is known: "Opus 5.5 · high · Context 42% (84k / 200k)".
+export function statusLine(
+  model: string | undefined,
+  effort: string | undefined,
+  context: { tokens?: number; window: number; percent?: number } | null,
+): string | undefined {
+  const parts = [model, effort, context ? contextLine(context) : undefined].filter(
+    (part): part is string => part !== undefined && part !== '',
+  )
+  return parts.length > 0 ? parts.join(' · ') : undefined
+}
+
+// The model, effort and context fill as the band above the prompt shows
+// them (it reads them while drawing, so a change redraws it).
+export async function statusText($: EngineInterface): Promise<string | undefined> {
+  const known = await read($, look)
+  const parts = [statusLine(known?.model, known?.effort, await read($, fill)), limitLine(await read($, limits))]
+  const shown = parts.filter((part): part is string => part !== undefined)
+  return shown.length > 0 ? shown.join(' · ') : undefined
+}
 
 // Tokens as the status line reads them: 840, 84k, 1.2M.
 export function shortTokens(n: number): string {
@@ -25,20 +64,40 @@ export function contextLine(context: { tokens?: number; window: number; percent?
   return `Context ${context.percent}% (${shortTokens(context.tokens)} / ${shortTokens(context.window)})`
 }
 
-// How full the context window is: a status line under the prompt that
-// follows each measurement, and a pane with the window broken down as
+// How full the context window is: shown in the band above the prompt (with
+// the model and effort), following each measurement, and a pane with the window broken down as
 // /context breaks it (estimated locally: no request is sent).
 export function registerContext(on: On): void {
   on('session.measure', async ($, e, next) => {
     const measured = await next(e)
+    if (e.changed.includes('rateLimits')) {
+      const windows = e.rateLimits.map(one => ({ kind: one.kind, percentUsed: one.percentUsed }))
+      await update($, limits, () => windows)
+    }
     if (e.changed.includes('context')) {
       const { tokens, window, percent } = e.context
-      $.ui.status(contextLine(e.context))
       await update($, fill, () =>
         tokens === undefined || percent === undefined ? null : { tokens, window, percent },
       )
     }
     return measured
+  })
+
+  // Each main-loop turn's end: the model the session runs and the effort the
+  // engine reported for the turn, kept on the status line (a /model or
+  // /effort change shows from the next turn's end).
+  on('classic.Stop', async ($, e, next) => {
+    const done = await next(e)
+    if (e.agent_id === undefined) {
+      try {
+        const model = await $.session.model()
+        const effort = e.effort?.level
+        await update($, look, () => ({ model, ...(effort === undefined ? {} : { effort }) }))
+        } catch {
+        // No model to read: the status line keeps what it had.
+      }
+    }
+    return done
   })
 
   on('ui.render', { component: 'Pane', requestId: CONTEXT_PANE }, async ($, e) => {

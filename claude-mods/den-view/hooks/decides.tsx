@@ -4,9 +4,13 @@ import type { EngineInterface, On, RenderElement } from 'claude-code'
 import type { Decide } from '../types'
 
 import { CLAUDE_FRAME } from './labels'
+import { statusText } from './context'
+import { repoText } from './repo'
+import { MESSAGES_PANE, MESSAGES_TITLE, inboxUnseen, markInboxSeen, recordInbox } from './messages'
+import { openAll } from './work'
 import { ensureSession } from './persist'
-import { clockTime, recordTimes, timeOf } from './times'
-import { drawLabel, drawLabeled } from './draw'
+import { clockTime, recordTimes, shortDuration, timeOf, turnEndOf } from './times'
+import { drawLabel, drawLabeled, ruled } from './draw'
 
 import { LABEL_COLORS, answeredItems, isNeeded, itemsOf, labelParts, spacedLabels, recommendedOf, replyDraft, replyOf, segmentsOf, splitDecide, tagOf, titleOf } from './extract'
 
@@ -194,6 +198,7 @@ export function registerDecides(on: On): void {
     // After a /clear or a resume the state may be another session's.
     await ensureSession($)
     await recordTimes($, e)
+    await recordInbox($, e)
     if (e.message.type !== 'assistant' || e.origin.kind !== 'model' || e.agentId) {
       return kept
     }
@@ -274,12 +279,19 @@ export function registerDecides(on: On): void {
     // A reply's first block says who and when: Claude and the time it was
     // stored, when the mod saw it.
     const at = e.props.isFirstOfReply ? await timeOf($, e.props.text) : undefined
-    const frame = (inner: RenderElement): RenderElement => (
-      <Box flexDirection="column" borderStyle="round" borderColor={CLAUDE_FRAME} paddingX={1}>
-        {e.props.isFirstOfReply && <Text color={CLAUDE_FRAME}>Claude{at === undefined ? '' : ` ${at}`}</Text>}
-        {inner}
-      </Box>
-    )
+    // The reply that ended its turn carries the turn's length and end, in
+    // place of the engine's line for it.
+    const ended = e.props.isFirstOfReply ? await turnEndOf($, e.props.text) : undefined
+    const endText = ended === undefined ? '' : ` ── ${shortDuration(ended.durationMs)} · done ${clockTime(ended.at).slice(11)}`
+    // Between rules, no side lines, so a copied reply carries no border; the
+    // first block's rule says who and when.
+    const head = e.props.isFirstOfReply ? `Claude${at === undefined ? '' : ` ${at}`}${endText}` : undefined
+    const frame = (inner: RenderElement): RenderElement =>
+      ruled(
+        { Box, Text },
+        { color: CLAUDE_FRAME, columns: e.viewport?.columns, ...(head ? { head } : {}) },
+        inner,
+      )
     // The frame and its Claude header open a reply, so the engine's bullet
     // goes: it marked only replies whose first paragraph the engine drew, not
     // one opening with a label or a DECIDE the mod drew.
@@ -323,8 +335,9 @@ export function registerDecides(on: On): void {
       }
       // Folded from the start, open or done: the pane holds the items.
       const isFolded = folded.find(one => one.id === item.id)?.isFolded ?? true
+      // Indented as the engine indents a reply, as the labeled paragraphs are.
       drawn.push(
-        <Box key={`part-${i}`} flexDirection="column">
+        <Box key={`part-${i}`} flexDirection="column" paddingLeft={2}>
           <Box flexDirection="row">
             <Box flexGrow={1} flexShrink={1}>
               <Text wrap="truncate-end">
@@ -332,7 +345,15 @@ export function registerDecides(on: On): void {
                   D{item.n}
                 </Text>
                 {item.isDone ? ' (done)' : ''}
-                {isFolded ? ` ${firstLine(item.text)}` : ''}
+                {isFolded && (
+                  <Text>
+                    {' '}
+                    <Text color={LABEL_COLORS.DECIDE} bold>
+                      DECIDE:
+                    </Text>{' '}
+                    {titleOf(item.text)}
+                  </Text>
+                )}
               </Text>
             </Box>
             <Button
@@ -355,37 +376,77 @@ export function registerDecides(on: On): void {
 
   // The band above the prompt: how many are open, and the newest one's first
   // line; nothing while none is open.
+  // The band above the prompt. On the terminal it is always there: the
+  // model, effort and context fill, the open items and the messages not yet
+  // seen on the left; on the right a Home button (every pane at once, as
+  // tabs) and the List and Messages buttons when they have something.
+  // Elsewhere it shows only when there are items or messages.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const open = (await read($, items)).filter(one => !one.isDone)
+    const unseen = await inboxUnseen($)
+    const status =
+      e.surface === 'terminal'
+        ? [await repoText($), await statusText($)].filter(part => part !== undefined).join('  ') || undefined
+        : undefined
+    const isTerminal = e.surface === 'terminal'
     // A survey asked above the prompt keeps the row to itself.
-    if (open.length === 0 || e.props.hasSurvey) {
+    if ((!isTerminal && open.length === 0 && unseen === 0) || e.props.hasSurvey) {
       return next(e)
     }
     const { Box, Button, Text } = $.ui.resolve(e)
     const newest = open[open.length - 1]
     const title = newest ? titleOf(newest.text) : ''
     const needed = open.filter(one => isNeeded(one.text)).length
+    const buttons = [
+      ...(unseen > 0
+        ? [
+            <Button
+              key="messages"
+              label="Messages"
+              onPress={async () => {
+                await markInboxSeen($)
+                await $.ui.open({ id: MESSAGES_PANE, title: MESSAGES_TITLE })
+              }}
+            />,
+          ]
+        : []),
+      ...(open.length > 0
+        ? [<Button key="open" label="List" onPress={() => $.ui.open({ id: DECIDES_PANE, title: DECIDES_TITLE })} />]
+        : []),
+      ...(isTerminal
+        ? [<Button key="home" label="Home" onPress={() => openAll($)} />]
+        : []),
+    ]
 
-    // One line: the text takes the room the button leaves and is cut with an
-    // ellipsis by the surface, which counts wide characters as two cells.
+    // Two lines, each cut with an ellipsis by the surface (which counts wide
+    // characters as two cells): the status and the buttons, then the open
+    // items and the messages, when there are any.
+    const hasNews = unseen > 0 || open.length > 0
     return (
-      <Box flexDirection="row">
-        <Box flexGrow={1} flexShrink={1}>
-          <Text wrap="truncate-end">
-            <Text color="yellow">{openLine(open.length - needed, needed)}</Text>{' '}
-            {newest && (
-              <Text color={tagColorOf(newest.text)} bold>
-                {tagOf(newest)}
-              </Text>
-            )}{' '}
-            {title}
-          </Text>
+      <Box flexDirection="column">
+        <Box flexDirection="row">
+          <Box flexGrow={1} flexShrink={1}>
+            <Text dimColor wrap="truncate-end">
+              {status ?? ''}
+            </Text>
+          </Box>
+          {buttons.flatMap((button, i) => (i === 0 ? [button] : [<Text key={`gap-${i}`}> </Text>, button]))}
         </Box>
-        <Button
-          key="open"
-          label="List"
-          onPress={() => $.ui.open({ id: DECIDES_PANE, title: DECIDES_TITLE })}
-        />
+        {hasNews && (
+          <Text wrap="truncate-end">
+            {unseen > 0 && <Text color="magenta">Messages: {unseen} </Text>}
+            {open.length > 0 && <Text color="yellow">{openLine(open.length - needed, needed)}</Text>}
+            {newest && (
+              <Text>
+                {' '}
+                <Text color={tagColorOf(newest.text)} bold>
+                  {tagOf(newest)}
+                </Text>{' '}
+                {title}
+              </Text>
+            )}
+          </Text>
+        )}
       </Box>
     )
   })

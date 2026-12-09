@@ -3,6 +3,9 @@ import type { EngineInterface, On } from 'claude-code'
 
 import type { EditedFile } from '../types'
 
+import { drawDiff, ruled } from './draw'
+import { clockTime } from './times'
+import { isFocus, recordWork } from './work'
 import { EDIT_TOOLS, countResult, countsText, diffSource, editedPath, shownPath } from './edits'
 
 export const EDITS_PANE = 'den-view-edits'
@@ -21,6 +24,31 @@ const FRAME_EDITS = true
 // frame. Off: it overrode the engine's own fold of the group (the owner
 // found the rows right once it was gone).
 const UNFOLD_EDIT_GROUPS = false
+// Each edit's diff, newest last, for the Edited files pane: the file, the
+// diff (a patch as a unified diff, a new file's lines as added ones), and
+// when. Kept small: the newest KEEP_DIFFS edits, each cut at DIFF_CHARS.
+export type EditDiff = { path: string; diff: string; at: number }
+const diffs = atom({ plugin: 'den-view', key: 'editDiffs' } as const, [], { shape: 'edit-diffs-1' })
+const KEEP_DIFFS = 100
+const DIFF_CHARS = 8000
+// The files whose diffs the person opened in the pane.
+const openDiffs = atom({ plugin: 'den-view', key: 'openDiffs' } as const, [], { shape: 'open-diffs-1' })
+
+// An edit's result as a unified diff: its patch, or a created file's lines
+// as one hunk of added lines.
+export function resultDiff(result: unknown): string {
+  const r = result as { structuredPatch?: unknown; type?: unknown; content?: unknown } | undefined
+  const patch = diffSource(r?.structuredPatch)
+  if (patch !== '') {
+    return patch
+  }
+  if (r?.type === 'create' && typeof r.content === 'string') {
+    const lines = r.content.replace(/\n$/, '').split('\n')
+    return [`@@ -0,0 +1,${lines.length} @@`, ...lines.map(line => `+${line}`)].join('\n')
+  }
+  return ''
+}
+
 // The lines a new file's Write shows.
 const WRITE_HEAD = 8
 
@@ -32,6 +60,7 @@ export async function snapshotFiles($: EngineInterface): Promise<EditedFile[]> {
 
 export async function resetFiles($: EngineInterface): Promise<void> {
   await update($, files, () => [])
+  await update($, diffs, () => [])
 }
 
 // After a restart, when the session holds no edited files yet.
@@ -45,7 +74,24 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // After each edit of the main conversation's or a subagent's: the file, how
   // many edits, and the lines added and removed, as the tool's patch says.
   on('tool.call', async ($, e, next) => {
+    let startedAt: number | undefined
+    try {
+      startedAt = await $.clock.now()
+    } catch {
+      // No clock: the call goes without its run time.
+    }
     const ran = await next(e)
+    // Every finished call goes to the work pane's log, with its run time.
+    if (ran.deny === undefined) {
+      await recordWork($, {
+        tool: e.tool,
+        id: e.tool_use_id ?? '',
+        args: e as unknown as Record<string, unknown>,
+        isError: ran.isError === true,
+        isAgent: e.agentId !== undefined,
+        ...(startedAt === undefined ? {} : { startedAt }),
+      })
+    }
     // The tool's own arguments sit on the event beside its envelope.
     const path = editedPath(e.tool, e)
     if (path === undefined || ran.deny !== undefined || ran.isError) {
@@ -53,6 +99,11 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     }
     const counts = countResult(ran.result)
     const at = await $.clock.now()
+    const diff = resultDiff(ran.result)
+    if (diff !== '') {
+      const cut = diff.length > DIFF_CHARS ? `${diff.slice(0, DIFF_CHARS)}\n…` : diff
+      await update($, diffs, list => [...list, { path, diff: cut, at }].slice(-KEEP_DIFFS))
+    }
     await update($, files, list => {
       const before = list.find(one => one.path === path)
       const rest = list.filter(one => one.path !== path)
@@ -84,28 +135,33 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     FRAME_EDITS && surface === 'terminal' && !isErrored
 
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    // Focus: a finished call's row is in the work pane, not the transcript.
+    // A call that failed or was interrupted stays, with what the engine says
+    // of it: the work pane keeps no output.
+    if (
+      e.surface === 'terminal' &&
+      !e.props.isRunning &&
+      !e.props.isErrored &&
+      !e.props.isInterrupted &&
+      (await isFocus($))
+    ) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     const key = EDIT_TOOLS[e.props.tool]
     const path = editedPath(e.props.tool, e.props.input)
     if (path === undefined || key === undefined) {
-      // Another tool's row (a command, a search, an agent): on the terminal
-      // framed round it, Bash in the theme's shell color, the rest dim, red
-      // when it failed; the engine draws the row inside.
-      if (e.surface !== 'terminal') {
+      // A command's row: on the terminal between rules in the theme's shell
+      // color (red when it failed), its output drawn inside by the engine.
+      // Other tools (an agent, a read, a search) are left as the engine draws
+      // them: some draw their result as a row of its own, which the rules
+      // could not take in (an Agent's frame closed above its result).
+      if (e.surface !== 'terminal' || e.props.tool !== 'Bash') {
         return next(e)
       }
-      const { Box } = $.ui.resolve(e)
-      const color = e.props.isErrored ? 'red' : e.props.tool === 'Bash' ? 'bashBorder' : undefined
-      return (
-        <Box
-          flexDirection="column"
-          borderStyle="round"
-          borderDimColor={color === undefined}
-          {...(color === undefined ? {} : { borderColor: color })}
-          paddingX={1}
-        >
-          {await next(e)}
-        </Box>
-      )
+      const { Box, Text } = $.ui.resolve(e)
+      const look = { columns: e.viewport?.columns, color: e.props.isErrored ? 'red' : 'bashBorder' }
+      return ruled({ Box, Text }, look, await next(e))
     }
     const short = shownPath(path, cwd())
     const output = e.props.output as { structuredPatch?: unknown; type?: unknown; content?: unknown } | undefined
@@ -130,13 +186,16 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
     // took the same click and flipped it back (the owner saw the two fight),
     // so the frame has none.
     const isOpen = e.props.isExpanded ?? false
-    return (
-      <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1} marginTop={1} width="100%">
+    return ruled(
+      { Box, Text },
+      { color: 'cyan', columns: e.viewport?.columns, marginTop: 1 },
+      <Box flexDirection="column">
         <Text wrap="truncate-end">
           <Text color="cyan" bold>
             {e.props.tool}
           </Text>{' '}
-          {short}{'  '}
+          {short}
+          {'  '}
           <Text color="cyan" bold>
             {countsText(counts)}
           </Text>
@@ -146,16 +205,12 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
           (created ? (
             <Box flexDirection="column">
               <Code source={lines.slice(0, WRITE_HEAD).join('\n')} path={path} startLine={1} />
-              {lines.length > WRITE_HEAD && (
-                <Text dimColor>
-                  … {lines.length - WRITE_HEAD} more lines in the file
-                </Text>
-              )}
+              {lines.length > WRITE_HEAD && <Text dimColor>… {lines.length - WRITE_HEAD} more lines in the file</Text>}
             </Box>
           ) : (
-            <Code source={diffSource(output.structuredPatch)} path={path} format="diff" />
+            drawDiff({ Box, Text }, diffSource(output.structuredPatch))
           ))}
-      </Box>
+      </Box>,
     )
   })
 
@@ -163,7 +218,19 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // +1 -1): on the terminal, a group of edits alone unfolds where it is, so
   // each edit draws as its own framed row. A group that also reads, searches
   // or runs commands stays one line.
-  on('ui.render', { component: 'ToolGroup' }, ($, e, next) => {
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    // Focus: a finished group's line is in the work pane too, when it holds
+    // calls alone and none failed (isCallsOnly); any other group stays.
+    if (
+      e.surface === 'terminal' &&
+      !e.props.isActive &&
+      !e.props.isExpanded &&
+      e.props.isCallsOnly === true &&
+      (await isFocus($))
+    ) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     const calls = e.props.calls
     const isEditsOnly = calls.length > 0 && calls.every(call => EDIT_TOOLS[call.tool] !== undefined)
     // Off for now (UNFOLD_EDIT_GROUPS): the engine's own fold of the group stands.
@@ -176,6 +243,11 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // The result row under an edit, where the terminal draws one apart: nothing
   // where its ToolUse drew the frame, else the engine's, the path made short.
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
+    // Focus: a result row is left out unless it reports a failure.
+    if (e.surface === 'terminal' && !e.props.isExpanded && !e.props.isErrored && (await isFocus($))) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     const output = e.props.output as { filePath?: unknown } | undefined
     if (EDIT_TOOLS[e.props.tool] === undefined || typeof output?.filePath !== 'string' || e.surface !== 'terminal') {
       return next(e)
@@ -190,27 +262,59 @@ export function registerEdits(on: On, cwd: () => string | undefined): void {
   // The pane: the files edited, the latest first, each with its counts and a
   // button that copies its path.
   on('ui.render', { component: 'Pane', requestId: EDITS_PANE }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { Box, Button, Code, Text } = $.ui.resolve(e)
     const list = [...(await read($, files))].reverse()
+    const kept = await read($, diffs)
+    const opened = await read($, openDiffs)
 
     return (
       <Box flexDirection="column">
         {list.length === 0 && <Text dimColor>No files edited yet.</Text>}
         {list.map(one => (
-          <Box key={`file-${one.path}`} flexDirection="row">
-            <Box flexGrow={1} flexShrink={1}>
-              <Text wrap="truncate-end">
-                {shownPath(one.path, cwd())}  x{one.edits}  +{one.added} -{one.removed}
-              </Text>
+          <Box key={`file-${one.path}`} flexDirection="column">
+            <Box flexDirection="row">
+              <Box flexGrow={1} flexShrink={1}>
+                <Text wrap="truncate-end">
+                  {`${shownPath(one.path, cwd())}  x${one.edits}  +${one.added} -${one.removed}`}
+                </Text>
+              </Box>
+              <Button
+                key={`diff-${one.path}`}
+                label={opened.includes(one.path) ? 'Hide diff' : 'Diff'}
+                onPress={() =>
+                  update($, openDiffs, now =>
+                    now.includes(one.path) ? now.filter(p => p !== one.path) : [...now, one.path].slice(-KEEP_DIFFS),
+                  )
+                }
+              />
+              <Text> </Text>
+              <Button
+                key={`copy-${one.path}`}
+                label="Copy path"
+                onPress={async press => {
+                  const copied = await $.ui.copy({ text: one.path, surface: press.surface })
+                  $.ui.toast(copied.isCopied ? 'Path copied.' : 'Could not copy the path.')
+                }}
+              />
             </Box>
-            <Button
-              key={`copy-${one.path}`}
-              label="Copy path"
-              onPress={async press => {
-                const copied = await $.ui.copy({ text: one.path, surface: press.surface })
-                $.ui.toast(copied.isCopied ? 'Path copied.' : 'Could not copy the path.')
-              }}
-            />
+            {/* Opened: each of the file's kept edits, newest first, as a diff. */}
+            {opened.includes(one.path) && (
+              <Box flexDirection="column" paddingLeft={2}>
+                {kept.filter(d => d.path === one.path).length === 0 && (
+                  <Text dimColor>No diff kept for this file.</Text>
+                )}
+                {[...kept]
+                  .map((d, i) => ({ ...d, i }))
+                  .filter(d => d.path === one.path)
+                  .reverse()
+                  .map(d => (
+                    <Box key={`d-${d.i}`} flexDirection="column" marginBottom={1}>
+                      <Text dimColor>{clockTime(d.at).slice(11)}</Text>
+                      {drawDiff({ Box, Text }, d.diff)}
+                    </Box>
+                  ))}
+              </Box>
+            )}
           </Box>
         ))}
       </Box>

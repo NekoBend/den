@@ -109,3 +109,80 @@ export async function restoreTimes($: EngineInterface, saved: Array<{ key: strin
     await loadTimes($)
   }
 }
+
+// How each main-loop turn ended: a hash of its final visible text (the last
+// reply's), how long it ran and when it ended. The reply whose text it is
+// carries the length and the end on its heading, and the engine's own line
+// for the turn (Cooked for 2s · done 1:36 AM) is then not drawn.
+const turnEnds = atom({ plugin: 'den-view', key: 'turnEnds' } as const, [], {
+  shape: 'turn-ends-1',
+})
+const KEEP_TURNS = 300
+
+export type TurnEnd = { key: string; durationMs: number; at: number }
+
+// Records a main-loop turn's end. Called from the mod's one turn.complete
+// hook (persist.ts).
+export async function recordTurnEnd($: EngineInterface, answer: string, durationMs: number): Promise<void> {
+  if (answer.trim() === '') {
+    return
+  }
+  try {
+    const at = await $.clock.now()
+    await update($, turnEnds, list => [...list, { key: textKey(answer), durationMs, at }].slice(-KEEP_TURNS))
+  } catch {
+    // No clock: the turn goes without its end on the heading.
+  }
+}
+
+// A turn's length as the engine's line writes it: 3s, 1m 4s, 2h 5m.
+export function shortDuration(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) {
+    return `${s}s`
+  }
+  if (s < 3600) {
+    return `${Math.floor(s / 60)}m ${s % 60}s`
+  }
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+}
+
+// The end of the turn whose final text this is: when exactly one recorded
+// turn ended with it (a text that ended several turns cannot tell which).
+export async function turnEndOf($: EngineInterface, text: string): Promise<TurnEnd | undefined> {
+  const key = textKey(text)
+  const found = (await read($, turnEnds)).filter(one => one.key === key)
+  return found.length === 1 ? found[0] : undefined
+}
+
+// Whether a turn of this length is on its reply's heading, so the engine's
+// line for it can be left out: one
+// recorded turn ran this long, and its final text is told apart from every
+// other turn's, so its reply's heading carries it.
+export async function isTurnOnHeading($: EngineInterface, durationMs: number): Promise<boolean> {
+  const list = await read($, turnEnds)
+  const same = list.filter(one => one.durationMs === durationMs)
+  const only = same.length === 1 ? same[0] : undefined
+  if (only === undefined || list.filter(one => one.key === only.key).length !== 1) {
+    return false
+  }
+  // The turn's final text was stored as a reply block of its own, once (a
+  // heading finds its turn by that block's text); a turn whose final text no
+  // block holds keeps the engine's line.
+  const blocks = (await read($, times)).filter(one => one.key === only.key)
+  return blocks.length === 1
+}
+
+export async function snapshotTurnEnds($: EngineInterface): Promise<TurnEnd[]> {
+  return [...(await read($, turnEnds))]
+}
+
+export async function resetTurnEnds($: EngineInterface): Promise<void> {
+  await update($, turnEnds, () => [])
+}
+
+export async function restoreTurnEnds($: EngineInterface, saved: TurnEnd[]): Promise<void> {
+  if ((await read($, turnEnds)).length === 0) {
+    await update($, turnEnds, () => saved.slice(-KEEP_TURNS))
+  }
+}

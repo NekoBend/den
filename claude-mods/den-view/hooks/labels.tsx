@@ -1,4 +1,6 @@
-import { timeOf } from './times'
+import { ruled } from './draw'
+import { OTHER_SENDERS } from './messages'
+import { isTurnOnHeading, timeOf } from './times'
 import type { On } from 'claude-code'
 
 // The label a row's origin gets, or undefined to leave the row as it is.
@@ -74,38 +76,22 @@ export function registerLabels(on: On): void {
     const head = at === undefined ? label : `${label} ${at}`
     const isPersons = e.props.origin.kind === 'composer' || e.props.origin.kind === 'bridge'
     if (e.surface === 'terminal' && isPersons) {
-      // Framed as Claude's replies are: who and when at the frame's top left.
+      // Ruled as Claude's replies are: who and when on the rule over it.
       const { Box, Text } = $.ui.resolve(e)
-      return (
-        <Box flexDirection="column" borderStyle="round" borderColor={USER_FRAME} paddingX={1}>
-          <Text color={USER_FRAME}>{head}</Text>
-          {await next(e)}
-        </Box>
-      )
+      return ruled({ Box, Text }, { color: USER_FRAME, head, columns: e.viewport?.columns }, await next(e))
     }
     const color = tagColor(e.props.origin.kind)
+    // Another sender's row has its own pane (/view messages): the terminal's
+    // transcript leaves it out, so the conversation stands alone. The ctrl+o
+    // view draws it here, tagged.
+    if (e.surface === 'terminal' && OTHER_SENDERS.has(e.props.origin.kind) && !e.props.isExpanded) {
+      const { Box } = $.ui.resolve(e)
+      return <Box />
+    }
     if (e.surface === 'terminal' && head !== undefined && color !== undefined) {
       const { Box, Text } = $.ui.resolve(e)
-      // The engine's compact row opens with a blank line, so a tag beside it
-      // stood a line above the text. Folded, the mod draws the row itself:
-      // the tag in the sender's color, then the text's first line, dim, cut
-      // at the edge (ctrl+o shows all). Expanded, the tag heads the engine's
-      // row.
-      if (!e.props.isExpanded) {
-        const first = e.props.text.split('\n').find(line => line.trim() !== '') ?? ''
-        return (
-          <Box flexDirection="row" marginTop={1}>
-            <Text color={color} bold>
-              [{head}]{' '}
-            </Text>
-            <Box flexGrow={1} flexShrink={1}>
-              <Text dimColor wrap="truncate-end">
-                {first.trim()}
-              </Text>
-            </Box>
-          </Box>
-        )
-      }
+      // Expanded (the ctrl+o view), the tag heads the engine's row. A folded
+      // row never comes here: its sender's rows go to the messages pane.
       return (
         <Box flexDirection="column">
           <Text color={color} bold>
@@ -119,24 +105,30 @@ export function registerLabels(on: On): void {
     return next(e)
   })
 
-  // A slash command's output row: on the terminal, in a dim frame (red when
-  // the command failed); the engine draws the output inside as before. The
-  // command's own line stands right above it, so the frame names nothing.
+  // A slash command's output row: on the terminal, between dim rules (red
+  // when the command failed); the engine draws the output between them. The
+  // command's own line stands right above it, so the rules name nothing.
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
     if (e.surface !== 'terminal') {
       return next(e)
     }
+    const { Box, Text } = $.ui.resolve(e)
+    const look = { columns: e.viewport?.columns, ...(e.props.isErrored ? { color: 'red' } : {}) }
+    return ruled({ Box, Text }, look, await next(e))
+  })
+
+  // The engine's line that closes a turn (Cooked for 2s · done 1:36 AM): left
+  // out on the terminal where the reply that ended the turn carries its
+  // length and end on its heading. A line that waits on agents, the ctrl+o
+  // view, and a turn the mod cannot place keep the engine's line.
+  on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.props.isExpanded || e.props.waitingFor !== undefined) {
+      return next(e)
+    }
+    if (!(await isTurnOnHeading($, e.props.durationMs))) {
+      return next(e)
+    }
     const { Box } = $.ui.resolve(e)
-    return (
-      <Box
-        flexDirection="column"
-        borderStyle="round"
-        borderDimColor={!e.props.isErrored}
-        {...(e.props.isErrored ? { borderColor: 'red' } : {})}
-        paddingX={1}
-      >
-        {await next(e)}
-      </Box>
-    )
+    return <Box />
   })
 }
