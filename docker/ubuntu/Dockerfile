@@ -165,7 +165,7 @@ ARG TEALDEER_VERSION=1.9.1
 # renovate: datasource=crate depName=xh versioning=semver
 ARG XH_VERSION=0.26.3
 # renovate: datasource=crate depName=zoxide versioning=semver
-ARG ZOXIDE_VERSION=0.10.0
+ARG ZOXIDE_VERSION=0.11.0
 # Put expensive compiles before frequently changed tools. Cache downloads and
 # compilation outputs outside the image; keep installed binaries in ~/.cargo/bin.
 # cargo install installs exactly the version after @, with the crate's own
