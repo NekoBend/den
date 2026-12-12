@@ -12,7 +12,7 @@
 # the image builds on, and UBUNTU, the release to build: 26.04 or 24.04. The
 # stage named after the release is the one the build starts from; BuildKit
 # pulls only that one. The apt steps assume Ubuntu.
-ARG BASE_IMAGE_2604=ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+ARG BASE_IMAGE_2604=ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 ARG BASE_IMAGE_2404=ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 ARG UBUNTU=26.04
 FROM ${BASE_IMAGE_2604} AS ubuntu-26.04
