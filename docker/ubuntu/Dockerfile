@@ -205,7 +205,7 @@ FROM rust-tools AS tools
 # starship's installer from the release's tag, told to install that release.
 # Build setting: an exact starship release without the v prefix.
 # renovate: datasource=github-releases depName=starship/starship extractVersion=^v(?<version>.+)$
-ARG STARSHIP_VERSION=1.27.0
+ARG STARSHIP_VERSION=1.28.0
 RUN curl --proto '=https' --tlsv1.2 -fsSL --retry 3 \
         "https://raw.githubusercontent.com/starship/starship/v${STARSHIP_VERSION}/install/install.sh" -o /tmp/starship.sh && \
     sh /tmp/starship.sh --yes --version "v${STARSHIP_VERSION}" --bin-dir "$HOME/.local/bin" && rm /tmp/starship.sh
