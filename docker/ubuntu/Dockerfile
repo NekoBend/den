@@ -249,7 +249,7 @@ INSTALL_FZF
 ENV NVM_DIR="${HOME}/.nvm"
 # Build setting: exact nvm release, including the v prefix.
 # renovate: datasource=github-releases depName=nvm-sh/nvm
-ARG NVM_VERSION=v0.41.0
+ARG NVM_VERSION=v0.42.0
 # PROFILE=/dev/null keeps nvm's installer from appending its loader to a
 # startup file of the user's (with no SHELL in the build it picks ~/.profile):
 # the loader costs every login shell about 60 ms, and ~/.nvm/current/bin is
