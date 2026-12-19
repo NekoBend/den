@@ -213,7 +213,7 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL --retry 3 \
 # archive it downloads against the checksum it carries.
 # Build settings: exact uv, ty and ruff releases.
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.13
+ARG UV_VERSION=0.13.14
 # renovate: datasource=github-releases depName=astral-sh/ty
 ARG TY_VERSION=1.3.0
 # renovate: datasource=github-releases depName=astral-sh/ruff
