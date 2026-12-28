@@ -7,223 +7,293 @@
 # An empty list is fine: `vulnerabilities:` alone, or `vulnerabilities: []`.
 # docker/README.md, "Weekly build and scan", has the rules.
 vulnerabilities:
+  - id: CVE-2026-97044
+    paths:
+      - home/dev/.local/bin/rclone
+    expired_at: 2027-02-04
+    statement: >-
+      golang.org/x/net in the rclone release RCLONE_VERSION pins, which depends on
+      v0.62.0. Waits for an rclone release on v0.64.0 or later, which Renovate
+      proposes as an RCLONE_VERSION update.
+  - id: CVE-2026-97044
+    paths:
+      - usr/bin/pebble
+    expired_at: 2027-02-04
+    statement: >-
+      Go standard library in pebble, which the ubuntu:26.04 base image ships
+      (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
+      image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
+      Renovate's digest update of BASE_IMAGE brings.
+  - id: CVE-2026-97047
+    paths:
+      - home/dev/.local/bin/rclone
+    expired_at: 2027-02-04
+    statement: >-
+      golang.org/x/net in the rclone release RCLONE_VERSION pins, which depends on
+      v0.62.0. Waits for an rclone release on v0.64.0 or later, which Renovate
+      proposes as an RCLONE_VERSION update.
+  - id: CVE-2026-97047
+    paths:
+      - usr/bin/pebble
+    expired_at: 2027-02-04
+    statement: >-
+      Go standard library in pebble, which the ubuntu:26.04 base image ships
+      (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
+      image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
+      Renovate's digest update of BASE_IMAGE brings.
+  - id: CVE-2026-97048
+    paths:
+      - usr/bin/pebble
+    expired_at: 2027-02-04
+    statement: >-
+      Go standard library in pebble, which the ubuntu:26.04 base image ships
+      (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
+      image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
+      Renovate's digest update of BASE_IMAGE brings.
+  - id: CVE-2026-97049
+    paths:
+      - usr/bin/pebble
+    expired_at: 2027-02-04
+    statement: >-
+      Go standard library in pebble, which the ubuntu:26.04 base image ships
+      (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
+      image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
+      Renovate's digest update of BASE_IMAGE brings.
+  - id: CVE-2026-97050
+    paths:
+      - usr/bin/pebble
+    expired_at: 2027-02-04
+    statement: >-
+      Go standard library in pebble, which the ubuntu:26.04 base image ships
+      (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
+      image whose pebble is rebuilt with Go 1.27.5+, which
+      Renovate's digest update of BASE_IMAGE brings.
+  - id: CVE-2026-97053
+    paths:
+      - usr/bin/pebble
+    expired_at: 2027-02-04
+    statement: >-
+      Go standard library in pebble, which the ubuntu:26.04 base image ships
+      (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
+      image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
+      Renovate's digest update of BASE_IMAGE brings.
   - id: CVE-2026-140118
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140119
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140229
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140230
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140231
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140234
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140235
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140236
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140238
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140239
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140240
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140241
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140242
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140244
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140245
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140246
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140247
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140248
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140249
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140250
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140251
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
   - id: CVE-2026-140252
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
-    expired_at: 2026-12-24
+    expired_at: 2027-02-04
     statement: >-
       node-tar 7.5.22, which the npm release NPM_VERSION pins bundles. Fixed
       only in tar 8 (one also in 7.5.24); no npm release uses tar 8 yet
-      (npm/cli#10404). Waits for that npm release, which Renovate proposes as
+      (npm/cli#10401). Waits for that npm release, which Renovate proposes as
       an NPM_VERSION update. The * is the Node.js release directory, which
       NODE_VERSION updates change.
