@@ -7,6 +7,22 @@
 # An empty list is fine: `vulnerabilities:` alone, or `vulnerabilities: []`.
 # docker/README.md, "Weekly build and scan", has the rules.
 vulnerabilities:
+  - id: CVE-2026-56851
+    paths:
+      - home/dev/.local/bin/fzf
+    expired_at: 2027-02-04
+    statement: >-
+      golang.org/x/text in the fzf release FZF_VERSION pins, which depends on
+      v0.28.0. Waits for an fzf release on v0.41.0 or later, which Renovate
+      proposes as an FZF_VERSION update.
+  - id: CVE-2026-56852
+    paths:
+      - home/dev/.local/bin/fzf
+    expired_at: 2027-02-04
+    statement: >-
+      golang.org/x/text in the fzf release FZF_VERSION pins, which depends on
+      v0.28.0. Waits for an fzf release on v0.39.0 or later, which Renovate
+      proposes as an FZF_VERSION update.
   - id: CVE-2026-97044
     paths:
       - home/dev/.local/bin/rclone
@@ -23,24 +39,7 @@ vulnerabilities:
       Go standard library in pebble, which the ubuntu:26.04 base image ships
       (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
       image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
-      Renovate's digest update of BASE_IMAGE brings.
-  - id: CVE-2026-97047
-    paths:
-      - home/dev/.local/bin/rclone
-    expired_at: 2027-02-04
-    statement: >-
-      golang.org/x/net in the rclone release RCLONE_VERSION pins, which depends on
-      v0.62.0. Waits for an rclone release on v0.64.0 or later, which Renovate
-      proposes as an RCLONE_VERSION update.
-  - id: CVE-2026-97047
-    paths:
-      - usr/bin/pebble
-    expired_at: 2027-02-04
-    statement: >-
-      Go standard library in pebble, which the ubuntu:26.04 base image ships
-      (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
-      image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
-      Renovate's digest update of BASE_IMAGE brings.
+      Renovate's digest update of BASE_IMAGE_2604 brings.
   - id: CVE-2026-97048
     paths:
       - usr/bin/pebble
@@ -49,7 +48,7 @@ vulnerabilities:
       Go standard library in pebble, which the ubuntu:26.04 base image ships
       (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
       image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
-      Renovate's digest update of BASE_IMAGE brings.
+      Renovate's digest update of BASE_IMAGE_2604 brings.
   - id: CVE-2026-97049
     paths:
       - usr/bin/pebble
@@ -58,7 +57,7 @@ vulnerabilities:
       Go standard library in pebble, which the ubuntu:26.04 base image ships
       (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
       image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
-      Renovate's digest update of BASE_IMAGE brings.
+      Renovate's digest update of BASE_IMAGE_2604 brings.
   - id: CVE-2026-97050
     paths:
       - usr/bin/pebble
@@ -67,7 +66,7 @@ vulnerabilities:
       Go standard library in pebble, which the ubuntu:26.04 base image ships
       (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
       image whose pebble is rebuilt with Go 1.27.5+, which
-      Renovate's digest update of BASE_IMAGE brings.
+      Renovate's digest update of BASE_IMAGE_2604 brings.
   - id: CVE-2026-97053
     paths:
       - usr/bin/pebble
@@ -76,7 +75,7 @@ vulnerabilities:
       Go standard library in pebble, which the ubuntu:26.04 base image ships
       (no apt step installs it), built with Go 1.27.3. Waits for a ubuntu:26.04
       image whose pebble is rebuilt with Go 1.26.12+ or 1.27.5+, which
-      Renovate's digest update of BASE_IMAGE brings.
+      Renovate's digest update of BASE_IMAGE_2604 brings.
   - id: CVE-2026-140118
     paths:
       - home/dev/.nvm/versions/node/*/lib/node_modules/npm/node_modules/tar/package.json
