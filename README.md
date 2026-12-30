@@ -70,17 +70,15 @@ den install skills --target ~/.codex --codex-config
 - **The shell setup takes over some commands you type**, such as `ls`, `cat`,
   `grep`, `cd` and `python`. See [where they apply](COMMANDS.md) and
   [how to switch some off](shell/README.md#toggles-and-environment).
-- **It edits `~/.bashrc`, `~/.zshrc` and the PowerShell profile without a
-  question:** it adds the line that loads den. (zsh reads another file when
-  `ZDOTDIR` is set: copy the line there.) In a PowerShell profile it also takes out a block of Microsoft
-  coreutils, after a backup ([why](shell/README.md#the-wrapper-system)).
-- **To switch den off there, comment that line out.** If you delete it,
+- **It edits your shell's startup files without a question.** It adds the line that
+  loads den ([which files, and what else](shell/README.md#startup-files)).
+- **To switch den off in a shell, comment that line out.** If you delete it,
   `den upgrade --refresh` can put it back.
-- **`den upgrade` alone updates only den itself.** With `--refresh` it also replaces
-  the skills, instructions and shell files that still match the version you upgrade
+- **`den upgrade` alone updates only den itself.** `--refresh` also replaces the
+  skills, instructions and shell files that still match the version you upgrade
   from ([more](den/README.md#den-upgrade)).
-  For cheatsheets, mods and `--target` directories, run
-  the same `den install` again.
+- **For cheatsheets, mods and `--target` directories,** run the same `den install`
+  again after an upgrade.
 - **`den uninstall` keeps an installed file that you changed.** From a startup file
   it removes only den's block ([more](den/README.md#commands)).
 - **Some files of older versions stay behind**, such as those of the removed hooks,

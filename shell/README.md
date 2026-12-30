@@ -30,6 +30,21 @@ heredoc, after a zsh glob qualifier such as `(#i)` on the same line, or
 split with a PowerShell backtick may be read wrongly. Keep den's line on a
 line of its own (commented out or not) and den reads it right.
 
+### Startup files
+
+For each shell that it finds, `den install shell` edits these files without a
+question. It creates one that is missing to add its line:
+
+| File | What it does there |
+| --- | --- |
+| `~/.bashrc`, `~/.zshrc` | adds the line that loads den |
+| `Microsoft.PowerShell_profile.ps1` in the profile directory | the same, and takes out the block of Microsoft coreutils (see [the wrapper system](#the-wrapper-system)) after a backup |
+| `profile.ps1` beside it | takes out that block, after a backup |
+
+zsh reads `$ZDOTDIR/.zshrc` instead of `~/.zshrc` when `ZDOTDIR` is set. den does
+not look at `ZDOTDIR`: copy its line into that file yourself, and take it out again
+when you uninstall.
+
 ### zsh plugins
 
 `init.zsh` uses zsh's own `compinit` plus two standalone plugins instead of a
