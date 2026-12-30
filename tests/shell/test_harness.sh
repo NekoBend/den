@@ -185,9 +185,9 @@ run_stand_ins() {
 echo "[harness] run.sh runs suites side by side and reports them in the order of their names"
 # Each waits for a file of the other one, so they pass only when both run at once.
 stand_in_suite a_first "touch '$WORK/a'; for _ in \$(seq 100); do [ -e '$WORK/b' ] && break; sleep 0.1; done
-[ -e '$WORK/b' ] && echo '--- a: 2 passed, 0 failed ---'"
+[ -e '$WORK/b' ] && echo '--- test_a_first: 2 passed, 0 failed ---'"
 stand_in_suite b_second "touch '$WORK/b'; for _ in \$(seq 100); do [ -e '$WORK/a' ] && break; sleep 0.1; done
-[ -e '$WORK/a' ] && echo '--- b: 3 passed, 0 failed ---'"
+[ -e '$WORK/a' ] && echo '--- test_b_second: 3 passed, 0 failed ---'"
 run_stand_ins 2
 assert_eq "harness/run.sh succeeds" "0" "$rc"
 assert_contains "harness/run.sh adds up the suites" "TOTAL: 5 passed, 0 failed" "$actual"
@@ -200,31 +200,40 @@ no_stand_ins
 for _s in a b c d e; do
     # Holds a directory while it runs, and writes how many are held.
     stand_in_suite "$_s" "mkdir '$WORK/held.$_s'; sleep 0.3; ls -d '$WORK'/held.* | wc -l >>'$WORK/peak'; sleep 0.3
-rmdir '$WORK/held.$_s'; echo '--- $_s: 1 passed, 0 failed ---'"
+rmdir '$WORK/held.$_s'; echo '--- test_$_s: 1 passed, 0 failed ---'"
 done
 for _jobs in 1 2; do
     rm -f "$WORK/peak"
     run_stand_ins "$_jobs"
+    assert_contains "harness/run.sh $_jobs at a time: all suites pass" "TOTAL: 5 passed, 0 failed" "$actual"
     assert_eq "harness/run.sh $_jobs at a time" "$_jobs" "$(sort -n "$WORK/peak" | tail -n 1 | tr -d ' ')"
 done
 
 echo "[harness] run.sh fails on every suite that did not end well"
 no_stand_ins
-stand_in_suite a_fails "echo '--- a: 1 passed, 2 failed ---'; exit 1"
+stand_in_suite a_fails "echo '--- test_a_fails: 1 passed, 2 failed ---'; exit 1"
 stand_in_suite b_crashes "exit 3"
 stand_in_suite c_is_killed 'kill -9 "$PPID"; sleep 1'
-stand_in_suite d_passes "echo '--- d: 08 passed, 0 failed ---'"
+stand_in_suite d_passes "echo '--- test_d_passes: 08 passed, 0 failed ---'"
 stand_in_suite e_says_nothing "exit 0"
-stand_in_suite f_fails_and_talks "echo '--- f: 1 passed, 1 failed ---'; echo '  - said 5 passed, 0 failed'; exit 0"
-stand_in_suite g_crashes_late "echo '--- g: 1 passed, 0 failed ---'; exit 4"
+stand_in_suite f_fails_and_talks "echo '--- test_x: 7 passed, 0 failed ---'; echo '--- test_f_fails_and_talks: 1 passed, 1 failed ---'
+echo '  - said 5 passed, 0 failed'; echo '--- test_x: 7 passed, 0 failed ---'; exit 0"
+stand_in_suite g_crashes_late "echo '--- test_g_crashes_late: 1 passed, 0 failed ---'; exit 4"
+# Empties the file with its exit code after its end; the next one keeps run.sh waiting.
+stand_in_suite h_loses_its_code 'echo "--- test_h_loses_its_code: 1 passed, 0 failed ---"
+(sleep 0.5; : >"${XDG_CACHE_HOME%.xdg/cache}.rc") &'
+stand_in_suite i_slow "sleep 1.5; echo '--- test_i_slow: 1 passed, 0 failed ---'"
+stand_in_suite j_shows_another "echo '--- test_x: 7 passed, 0 failed ---'"
 for _jobs in 1 3; do
     run_stand_ins "$_jobs"
     assert_eq "harness/run.sh $_jobs at a time: exits 1" "1" "$rc"
-    assert_contains "harness/run.sh $_jobs at a time: failures count" "TOTAL: 11 passed, 7 failed" "$actual"
+    assert_contains "harness/run.sh $_jobs at a time: failures count" "TOTAL: 13 passed, 9 failed" "$actual"
     assert_eq "harness/run.sh $_jobs at a time: names what crashed" "  test_b_crashes (no summary line, rc=3)
   test_c_is_killed (no summary line, no exit code)
   test_e_says_nothing (no summary line)
-  test_g_crashes_late (rc=4)" "$(sed '1,/^Crashed suites:$/d' <<<"$actual")"
+  test_g_crashes_late (rc=4)
+  test_h_loses_its_code (no exit code)
+  test_j_shows_another (no summary line)" "$(sed '1,/^Crashed suites:$/d' <<<"$actual")"
 done
 
 echo "[harness] run.sh fails when it finds no suite"
@@ -236,33 +245,36 @@ assert_contains "harness/run.sh without a suite says so" "no test_*.sh in" "$act
 echo "[harness] run.sh gives each suite XDG directories of its own, and default signals"
 for _s in a b; do
     stand_in_suite "$_s" 'for d in "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"; do [ -d "$d" ] && echo "dir $d"; done
-echo "traps [$(trap -p)]"; echo "--- s: 1 passed, 0 failed ---"'
+echo "traps [$(trap -p)]"; echo "--- $(basename "$0" .sh): 1 passed, 0 failed ---"'
 done
-run_stand_ins 2
+actual=$(trap '' HUP INT QUIT; TMPDIR="$RUNNER_TMP" SHELL_TEST_JOBS=2 bash "$RUNNER_DIR/run.sh" 2>&1)
+assert_contains "harness/run.sh runs both" "TOTAL: 2 passed, 0 failed" "$actual"
 assert_eq "harness/run.sh shares no XDG directory" "6" "$(grep '^dir ' <<<"$actual" | sort -u | wc -l | tr -d ' ')"
-assert_eq "harness/run.sh leaves SIGINT and SIGQUIT alone" "traps []" "$(grep '^traps ' <<<"$actual" | sort -u)"
+assert_eq "harness/run.sh starts a suite with no signal ignored" "traps []" "$(grep '^traps ' <<<"$actual" | sort -u)"
 
 echo "[harness] run.sh ends its suites when it is stopped"
 no_stand_ins
-stand_in_suite a_long "sleep 300 & echo \"\$\$ \$!\" >'$WORK/pids'; wait"
-stand_in_suite b_waits "touch '$WORK/b-started'"
-for _sig in TERM INT; do
-    rm -f "$WORK/pids" "$WORK/b-started"
-    # env: this suite may itself run where both signals are ignored.
-    env --default-signal=INT,TERM TMPDIR="$RUNNER_TMP" SHELL_TEST_JOBS=1 \
+# timeout puts its command into a process group of its own; the second suite ignores SIGTERM.
+stand_in_suite a_long "timeout 300 sleep 300 & echo \"\$\$ \$! \$(sleep 0.3; cat /proc/\$!/task/\$!/children)\" >'$WORK/pids.a'; wait"
+stand_in_suite b_stubborn "trap '' TERM; echo \"\$\$\" >'$WORK/pids.b'; while :; do sleep 0.2; done"
+stand_in_suite c_waits "touch '$WORK/c-started'"
+for _sig in HUP INT TERM; do
+    rm -f "$WORK/pids.a" "$WORK/pids.b" "$WORK/c-started"
+    # env: this suite may itself run where these signals are ignored.
+    env --default-signal=HUP,INT,TERM TMPDIR="$RUNNER_TMP" SHELL_TEST_JOBS=2 \
         bash "$RUNNER_DIR/run.sh" >/dev/null 2>&1 &
     _runner=$!
-    for _ in $(seq 100); do [ -s "$WORK/pids" ] && break; sleep 0.1; done
+    for _ in $(seq 100); do [ -s "$WORK/pids.a" ] && [ -s "$WORK/pids.b" ] && break; sleep 0.1; done
     kill -"$_sig" "$_runner"
     wait "$_runner"
     rc=$?
-    [ "$_sig" = TERM ] && _want=143 || _want=130
+    case $_sig in HUP) _want=129 ;; INT) _want=130 ;; *) _want=143 ;; esac
     assert_eq "harness/run.sh stopped by $_sig: exit code" "$_want" "$rc"
-    read -r _suite _child <"$WORK/pids"
-    for _ in $(seq 50); do kill -0 "$_suite" 2>/dev/null || kill -0 "$_child" 2>/dev/null || break; sleep 0.1; done
-    assert_eq "harness/run.sh stopped by $_sig: the suite and its child ended" "" \
-        "$(kill -0 "$_suite" 2>/dev/null && echo suite; kill -0 "$_child" 2>/dev/null && echo child)"
-    assert_not_exists "harness/run.sh stopped by $_sig: starts no further suite" "$WORK/b-started"
+    assert_eq "harness/run.sh stopped by $_sig: four processes were watched" "4" "$(cat "$WORK/pids.a" "$WORK/pids.b" | wc -w | tr -d ' ')"
+    _left=""
+    for _pid in $(cat "$WORK/pids.a" "$WORK/pids.b"); do kill -0 "$_pid" 2>/dev/null && _left="$_left $_pid"; done
+    assert_eq "harness/run.sh stopped by $_sig: the suites and what they started ended" "" "$_left"
+    assert_not_exists "harness/run.sh stopped by $_sig: starts no further suite" "$WORK/c-started"
     assert_eq "harness/run.sh stopped by $_sig: leaves nothing in TMPDIR" "" "$(ls -A "$RUNNER_TMP")"
 done
 
