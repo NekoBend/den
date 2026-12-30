@@ -168,5 +168,54 @@ else
     echo "  SKIP: run_pwsh_den: den's tools write nothing under an exported XDG_STATE_HOME (pwsh not found)"
 fi
 
+# ===== run.sh =====
+# A copy of run.sh runs the test_*.sh beside it: stand-in suites here.
+RUNNER_DIR="$WORK/runner"
+mkdir -p "$RUNNER_DIR"
+cp "$SCRIPT_DIR/run.sh" "$RUNNER_DIR/run.sh"
+stand_in_suite() { printf '%s\n' "$2" >"$RUNNER_DIR/test_$1.sh"; }
+run_stand_ins() { SHELL_TEST_JOBS="$1" bash "$RUNNER_DIR/run.sh" 2>&1; echo "rc=$?"; }
+
+echo "[harness] run.sh runs suites side by side and reports them in the order of their names"
+# Each waits for a file of the other one, so they pass only when both run at once.
+stand_in_suite a_first "touch '$WORK/a'; for _ in \$(seq 100); do [ -e '$WORK/b' ] && break; sleep 0.1; done
+[ -e '$WORK/b' ] && echo '--- a: 2 passed, 0 failed ---'"
+stand_in_suite b_second "touch '$WORK/b'; for _ in \$(seq 100); do [ -e '$WORK/a' ] && break; sleep 0.1; done
+[ -e '$WORK/a' ] && echo '--- b: 3 passed, 0 failed ---'"
+actual=$(run_stand_ins 2)
+assert_contains "harness/run.sh adds up the suites" "TOTAL: 5 passed, 0 failed" "$actual"
+assert_contains "harness/run.sh succeeds" "rc=0" "$actual"
+assert_eq "harness/run.sh keeps the order of the names" "test_a_first test_b_second" \
+    "$(sed -n 's/^  Suite: //p' <<<"$actual" | paste -sd ' ')"
+
+echo "[harness] run.sh fails on a failed, a crashed and a killed suite"
+stand_in_suite a_first "echo '--- a: 1 passed, 2 failed ---'; exit 1"
+stand_in_suite b_second "exit 3"
+stand_in_suite c_third 'kill -9 "$PPID"; sleep 1'
+stand_in_suite d_fourth "echo '--- d: 4 passed, 0 failed ---'"
+for _jobs in 1 3; do
+    actual=$(run_stand_ins "$_jobs")
+    assert_contains "harness/run.sh $_jobs at a time: failures count" "TOTAL: 5 passed, 4 failed" "$actual"
+    assert_contains "harness/run.sh $_jobs at a time: the crash is named" "test_b_second crashed (rc=3" "$actual"
+    assert_contains "harness/run.sh $_jobs at a time: the killed suite is named" "test_c_third crashed (rc=1" "$actual"
+    assert_contains "harness/run.sh $_jobs at a time: exits 1" "rc=1" "$(tail -n 1 <<<"$actual")"
+done
+
+echo "[harness] run.sh gives each suite XDG directories of its own"
+rm -f "$RUNNER_DIR"/test_*.sh
+for _s in a_first b_second; do
+    stand_in_suite "$_s" 'echo "dirs $XDG_CACHE_HOME $XDG_DATA_HOME $XDG_CONFIG_HOME"
+[ -d "$XDG_CACHE_HOME" ] && [ -d "$XDG_DATA_HOME" ] && [ -d "$XDG_CONFIG_HOME" ] && echo "--- s: 1 passed, 0 failed ---"'
+done
+actual=$(run_stand_ins 2)
+assert_contains "harness/run.sh makes the directories" "TOTAL: 2 passed, 0 failed" "$actual"
+assert_eq "harness/run.sh shares none of them" "6" \
+    "$(sed -n 's/^dirs //p' <<<"$actual" | tr ' ' '\n' | sort -u | wc -l | tr -d ' ')"
+
+echo "[harness] run.sh refuses a SHELL_TEST_JOBS that is no positive number"
+for _jobs in 0 two -1; do
+    assert_contains "harness/run.sh refuses $_jobs" "rc=2" "$(run_stand_ins "$_jobs")"
+done
+
 print_summary "test_harness"
 [ "$FAIL" -eq 0 ]
