@@ -3,99 +3,118 @@
 [![CI](https://github.com/NekoBend/den/actions/workflows/ci.yml/badge.svg)](https://github.com/NekoBend/den/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-My personal environment and tooling hub. One repo, two clearly separated
-worlds: a portable LLM skill system (`agents/`), and the machine environment
-(everything else).
+My shell setup and my skills for coding agents, installed by one command.
 
-## Quickstart
+With [uv](https://docs.astral.sh/uv/) and git:
 
-`den` is the single command. Install it once (no clone needed), then it sets up
-everything from content bundled in the package:
-
-```
-uv tool install git+https://github.com/NekoBend/den.git   # or: uv tool install . from a checkout
+```sh
+uv tool install git+https://github.com/NekoBend/den.git
+den install
 ```
 
-Then deploy what you want:
+The second line asks what you want: the shell setup, skills, cheatsheets, mods.
+Then open a new shell.
 
+- **One tool:** den carries the files it installs, so you need no clone.
+- **Careful:** it asks before it copies a file over one that differs, unless you use
+  `--force`.
+- **Several shells:** bash, zsh and PowerShell, and a smaller set for the Windows
+  Command Prompt with Clink.
+
+**Status: personal project.** There are no releases: you install the newest state
+of `main`.
+
+## Installation
+
+- The first line above installs den itself. If your shell does not find `den`, run
+  `uv tool update-shell` and open a new one.
+- From a checkout, use `uv tool install .` instead.
+
+## What it can do
+
+| You want to | Use | More |
+| --- | --- | --- |
+| choose step by step | `den install` | [den](den/README.md#commands) |
+| set up your shell | `den install shell` | [shell](shell/README.md) |
+| give coding agents den's nine skills | `den install skills --tool claude` | [agents](agents/README.md#install) |
+| read quick references offline | `den install cheatsheets`, then `cheat ls`, `cheat one-liners` (with the shell setup and its helpers, not in cmd) | [cheatsheets](shell/README.md#cheatsheets) |
+| copy den's mod for Claude Code | `den install mods` | [mods](den/README.md#commands) |
+| check a Python file with your ruff and ty | `den verify file.py` | [verify](den/README.md#den-verify) |
+| update den, its skills and shell files | `den upgrade --refresh` | [upgrade](den/README.md#den-upgrade) |
+| choose what to uninstall | `den uninstall` | [uninstall](den/README.md#commands) |
+| build my dev container | Docker | [build command](docker/README.md#build) |
+
+## Examples
+
+See where the shell files would go, without writing them:
+
+```sh
+den install shell --dry-run
 ```
-den install                        # interactive: asks shell? skills? which tools?
-den install shell                  # shell env (bash/zsh + PowerShell, starship, cmd shims)
-den install skills --all-tools     # LLM agent skills into every tool's dirs
-den install skills --tool claude   # ...or just one tool
-den install skills --target ~/.codex --codex-config   # print the Codex TOML block
-den install cheatsheets            # deploy the offline cheatsheets to your data dir
-den install mods                   # copy den's Claude Code mods (den-view); prints how to turn them on
+
+Skills for every tool den knows, with each tool's file for general instructions:
+
+```sh
+den install skills --all-tools --with-parent
 ```
 
-See `agents/README.md` for the skill system, `den/README.md` for the full `den`
-CLI, and `shell/README.md` for the shell environment. [`MEASUREMENTS.md`](MEASUREMENTS.md)
-records what has been measured about the prompts and what was decided from it. [`COMMANDS.md`](COMMANDS.md)
-is a one-page reference of every command den adds, with per-shell (bash/zsh, pwsh,
-cmd) availability. [`MIGRATIONS.md`](MIGRATIONS.md) lists what past changes left
-behind in your tool directories, and the command that clears each one, since a
-stateless uninstall cannot reach files den no longer deploys.
+Skills for Codex. It prints a block to paste into `~/.codex/config.toml`. To remove
+them, take that block out and run `den uninstall skills --target ~/.codex`.
 
-## Layout
+```sh
+den install skills --target ~/.codex --codex-config
+```
 
-- `agents/`      LLM skill system: `src/` (9 hand-authored skills + shared resources) and `dist/` (generated parent prompts; never hand-edited). See `agents/README.md`.
-- `den/`        the `den` CLI package: a `uv` tool that bundles the deployable content and installs it (`install`, `uninstall`, `upgrade`). Its only deps are `questionary` + `rich` for the interactive UI, with a stdlib fallback. See `den/README.md`.
-- `shell/`       the interactive shell sources: bash/zsh, a PowerShell port, CMD shims, starship (deployed by `den install shell`). See `shell/README.md`.
-- `cheatsheets/` quick references (Python, regex, shell one-liners).
-- `claude-mods/` Claude Code mods (plugins that reshape Claude Code's own terminal), as a folder marketplace (deployed by `den install mods`).
-- `docker/`      the Ubuntu dev container image. See `docker/README.md`.
-- `tests/`       `tests/den/` pytest suite for the `den` CLI plus `tests/shell/` bash/zsh/pwsh functional tests (via `tests/shell/Dockerfile`).
+## Good to know
 
-## The den CLI
+- **The shell setup takes over some commands you type**, such as `ls`, `cat`,
+  `grep`, `cd` and `python`. See [where they apply](COMMANDS.md) and
+  [how to switch some off](shell/README.md#toggles-and-environment).
+- **It edits your shell's startup files without a question.** It adds the line that
+  loads den ([which files, and what else](shell/README.md#startup-files)).
+- **To switch den off in a shell, comment that line out.** If you delete it,
+  `den upgrade --refresh` can put it back.
+- **`den upgrade` alone updates only den itself.** `--refresh` also replaces the
+  skills, instructions and shell files that still match the version you upgrade
+  from ([more](den/README.md#den-upgrade)).
+- **For cheatsheets, mods and `--target` directories,** run the same `den install`
+  again after an upgrade.
+- **`den uninstall` keeps an installed file that you changed.** From a startup file
+  it removes only den's block ([more](den/README.md#commands)).
+- **Some files of older versions stay behind**, such as those of the removed hooks,
+  workspace memory and `den board`. [MIGRATIONS.md](MIGRATIONS.md) says how to clear
+  them.
+- **`den verify` skips a check when ruff or ty is missing**, and prints `SKIP`.
+- **A mod does nothing until you turn it on.** `den install mods` prints the
+  commands for that.
 
-Installation is `den` itself: `uv tool install` bundles the content (skills,
-shared resources, parent prompts, shell sources, cheatsheets) into the wheel, so
-`den install ...` deploys with no source checkout on disk. One cross-platform
-Python implementation replaces the old bash + PowerShell installers.
+## Requirements
 
-- `den install skills` deploys each skill as a self-contained unit (the skill
-  plus only the shared resources it references, followed from file to file,
-  with `shared/...` paths and skill-local `examples/<file>.md` and
-  `reference/<file>.md` paths rewritten to absolute paths under the skill; a
-  reference that names nothing the skill ships fails the install). `--tool`,
-  `--all-tools`, `--target`, `--with-parent`, `--codex-config`, `--dry-run`,
-  `--no-den-cli`.
-- `den install shell` deploys the bash/zsh config to `~/.config/shell`, the
-  PowerShell config to the profile dir, starship, and (on Windows) the cmd/Clink
-  shims, then wires the relevant rc files idempotently.
-- `den uninstall skills|shell` mirrors install: it removes a deployed file only
-  when it is byte-identical to den's version (so your edits are kept), strips the
-  rc-file block, and prunes emptied dirs. It is stateless (no manifest), lists
-  the plan and asks before deleting (`--yes`, `--dry-run`).
-- den no longer installs per-turn hooks or keeps a workspace memory. In a
-  workspace an older den set up, `den hook run` stays as a no-op so the
-  hooks there keep working, and `den uninstall hook` takes them out. See
-  `MIGRATIONS.md`, section 9.
-- den no longer serves a per-project report page (`den board`). See
-  `MIGRATIONS.md`, section 10.
+- Python 3.12 or later, and uv.
+- CI tests den on Ubuntu and Windows, not on macOS.
 
-## CI
+## Documentation
 
-`.github/workflows/ci.yml` runs six jobs: `agents` (ruff, `ty` type-check, a
-lint of the generated parent prompts, and bats), `tests` (pytest on Python
-3.12 / 3.13), `packaging` (wheel + sdist build, completeness asserts,
-sourceless install), `shell` (shellcheck + PSScriptAnalyzer, errors only),
-`shell-tests` (the bash/zsh/pwsh functional tests in Docker), and `windows`
-(pytest + a pwsh init smoke on a native windows-latest runner).
-`.github/workflows/docker-dev-image.yml` builds the dev image
-(`docker/ubuntu/Dockerfile`) when `docker/` or that workflow changes, or when
-run by hand, and checks the `HOME` and `PATH` root and `dev` get in it.
-`.github/workflows/docker-weekly.yml` builds it without cache every Monday,
-scans it with Trivy, and opens an issue when that fails (`docker/README.md`,
-"Weekly build and scan").
+| Page | About |
+| --- | --- |
+| [COMMANDS.md](COMMANDS.md) | every command den adds, and in which shell |
+| [den/README.md](den/README.md) | the `den` command line |
+| [shell/README.md](shell/README.md) | the shell setup |
+| [agents/README.md](agents/README.md) | the skills, also [without den](agents/README.md#using-the-skills-without-den) |
+| [docker/README.md](docker/README.md) | the dev container image |
+| [MIGRATIONS.md](MIGRATIONS.md) | what past changes left in your directories |
+| [MEASUREMENTS.md](MEASUREMENTS.md) | what was measured about the prompts, and what followed |
+| [docs/development.md](docs/development.md) | the repository, its CI and its history |
 
-## Status
+## Questions
 
-- `agents/` is complete and verified (build, install, and tests pass in CI).
-- The environment (`shell/`, `cheatsheets/`, `tests/`) has been migrated out
-  of the old dotfiles repo, security- and performance-reviewed, and wired into
-  CI. The shell layer keeps its existing modern -> native -> fallback wrapper
-  design. `docker/` holds the dev container image, which CI builds when
-  `docker/` changes and once a week.
-- The bash/PowerShell installers were retired; `den install` is the one
-  cross-platform installer.
+[GitHub issues](https://github.com/NekoBend/den/issues)
+
+## Development
+
+[docs/development.md](docs/development.md#tests) has the tests, what they need, and
+the CI jobs.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
