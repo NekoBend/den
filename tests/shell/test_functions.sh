@@ -3740,7 +3740,8 @@ assert_not_exists "pwsh/archive unopenable destination wrote nothing" "$WORK/no-
 # procps is not in tests/shell/Dockerfile, so the process sweep only runs where
 # pgrep happens to exist; the marker above is the check that always runs.
 if command -v pgrep >/dev/null 2>&1; then
-    assert_eq "pwsh/archive left no compressor process behind" "" "$(pgrep -x gzip | tr -d '\n')"
+    # By the path of the stub: another suite may run a gzip at the same time.
+    assert_eq "pwsh/archive left no compressor process behind" "" "$(pgrep -f -- "$WORK/markbin/gzip" | tr -d '\n')"
 else
     echo "  SKIP: pwsh/archive process sweep (pgrep not installed)"
 fi
