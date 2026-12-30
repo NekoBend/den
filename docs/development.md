@@ -31,16 +31,17 @@ What `den install skills` and `den install shell` do in detail:
 
 ## Tests
 
-In an active virtual environment with Python 3.12 or later and pip
-(`uv venv --seed` makes one), install what the tests and
-checks need, with the versions that CI pins:
+On Ubuntu, as CI does it. In an active virtual environment with Python 3.12 or
+later and pip (`uv venv --seed` makes one), install what the tests and checks
+need, with the versions that CI pins:
 
 ```sh
 python -m pip install pytest pyyaml rich structlog questionary ruff==0.16.0 ty==0.0.55
 ```
 
-You also need Bats, and GNU `timeout` for its suite. Some tests are skipped, or fail, without ripgrep, `fd` (Ubuntu
-installs it as `fdfind`: link it), sd and zsh. Then, from the root of the repository:
+You also need Bats, and GNU `timeout` for its suite. Some tests are skipped, or
+fail, without ripgrep, `fd` (Ubuntu installs it as `fdfind`: link it), sd and zsh.
+Then, from the root of the repository:
 
 ```sh
 python -m pytest tests/den tests/agents
@@ -50,8 +51,10 @@ ruff format --check agents den tests hatch_build.py
 ty check den
 ```
 
-These are the main checks; CI runs a few more (below). The shell tests run in
-Docker:
+These are the main checks; CI runs a few more (below). On Windows, CI sets
+`PYTHONUTF8=1` and runs `python -m pytest tests/den`.
+
+The shell tests run in Docker:
 
 ```sh
 docker build -f tests/shell/Dockerfile -t den-shell-test .
