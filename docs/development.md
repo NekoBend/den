@@ -37,8 +37,8 @@ What the tests and checks need, with the versions that CI pins:
 pip install pytest pyyaml rich structlog questionary ruff==0.16.0 ty==0.0.55
 ```
 
-Some tests are skipped, or fail, without other tools, such as ripgrep, fd, sd and
-zsh. Then, from the root of the repository:
+You also need Bats. Some tests are skipped, or fail, without ripgrep, `fd` (Ubuntu
+installs it as `fdfind`: link it), sd and zsh. Then, from the root of the repository:
 
 ```sh
 python3 -m pytest tests/den tests/agents
@@ -67,7 +67,7 @@ docker run --rm den-shell-test
 | `packaging` | builds the wheel and the sdist, checks that they are complete, installs without a checkout |
 | `shell` | ShellCheck and PSScriptAnalyzer, errors only |
 | `shell-tests` | the bash, zsh and PowerShell tests in Docker |
-| `windows` | pytest, the start of the PowerShell setup, and the cmd shims on Windows |
+| `windows` | pytest, the start of the PowerShell setup, and the cmd shims, on `windows-latest` |
 
 Two more workflows are about the dev container image:
 
