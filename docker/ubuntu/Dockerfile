@@ -104,7 +104,7 @@ ARG RUSTUP_USE_CURL=0
 # this build arg names.
 # Build setting: an exact rustup release.
 # renovate: datasource=github-tags depName=rust-lang/rustup
-ARG RUSTUP_VERSION=1.29.3
+ARG RUSTUP_VERSION=1.29.4
 # Build setting: an exact Rust release.
 # renovate: datasource=rust-version depName=rust
 ARG RUST_VERSION=1.100.1
@@ -145,7 +145,7 @@ ARG DU_DUST_VERSION=1.2.8
 # renovate: datasource=crate depName=fd-find versioning=semver
 ARG FD_FIND_VERSION=10.5.2
 # renovate: datasource=crate depName=git-delta versioning=semver
-ARG GIT_DELTA_VERSION=0.23.0
+ARG GIT_DELTA_VERSION=0.25.0
 # renovate: datasource=crate depName=gitui versioning=semver
 ARG GITUI_VERSION=0.28.1
 # renovate: datasource=crate depName=grex versioning=semver
@@ -213,7 +213,7 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL --retry 3 \
 # archive it downloads against the checksum it carries.
 # Build settings: exact uv, ty and ruff releases.
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.15
+ARG UV_VERSION=0.14.0
 # renovate: datasource=github-releases depName=astral-sh/ty
 ARG TY_VERSION=1.5.0
 # renovate: datasource=github-releases depName=astral-sh/ruff
