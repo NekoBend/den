@@ -9,8 +9,11 @@ With [uv](https://docs.astral.sh/uv/) and git:
 
 ```sh
 uv tool install git+https://github.com/NekoBend/den.git
-den install            # asks what you want: shell, skills, cheatsheets, mods
+den install
 ```
+
+The second line asks what you want: the shell setup, skills, cheatsheets, mods.
+Then open a new shell.
 
 - **One tool:** den carries the files it installs, so you need no clone.
 - **Careful:** it asks before it copies a file over one that differs, unless you use
@@ -23,7 +26,9 @@ of `main`.
 
 ## Installation
 
-The first line above is all. From a checkout, use `uv tool install .` instead.
+- The first line above installs den itself. If your shell does not find `den`, run
+  `uv tool update-shell` and open a new one.
+- From a checkout, use `uv tool install .` instead.
 
 ## What it can do
 
@@ -32,7 +37,7 @@ The first line above is all. From a checkout, use `uv tool install .` instead.
 | choose step by step | `den install` | [den](den/README.md#commands) |
 | set up your shell | `den install shell` | [shell](shell/README.md) |
 | give coding agents den's nine skills | `den install skills --tool claude` | [agents](agents/README.md#install) |
-| read quick references offline | `den install cheatsheets`, then `cheat ls` and `cheat <name>` (needs the shell setup with its helpers; not in cmd) | [cheatsheets](shell/README.md#cheatsheets) |
+| read quick references offline | `den install cheatsheets`, then `cheat ls`, `cheat one-liners` (with the shell setup and its helpers, not in cmd) | [cheatsheets](shell/README.md#cheatsheets) |
 | copy den's mod for Claude Code | `den install mods` | [mods](den/README.md#commands) |
 | check a Python file with your ruff and ty | `den verify file.py` | [verify](den/README.md#den-verify) |
 | update den, its skills and shell files | `den upgrade --refresh` | [upgrade](den/README.md#den-upgrade) |
@@ -53,7 +58,8 @@ Skills for every tool den knows, with each tool's file for general instructions:
 den install skills --all-tools --with-parent
 ```
 
-Skills for Codex. It prints a block to paste into `~/.codex/config.toml`:
+Skills for Codex. It prints a block to paste into `~/.codex/config.toml`. To remove
+them, name the directory again: `den uninstall skills --target ~/.codex`.
 
 ```sh
 den install skills --target ~/.codex --codex-config
@@ -64,13 +70,14 @@ den install skills --target ~/.codex --codex-config
 - **The shell setup takes over some commands you type**, such as `ls`, `cat`,
   `grep`, `cd` and `python`. See [where they apply](COMMANDS.md) and
   [how to switch some off](shell/README.md#toggles-and-environment).
-- **It edits your shell's startup file without a question:** it adds the line that
-  loads den. In a PowerShell profile it also takes out a block of Microsoft
+- **It edits the startup file of bash, zsh and PowerShell without a question:** it
+  adds the line that loads den. In a PowerShell profile it also takes out a block of Microsoft
   coreutils, after a backup ([why](shell/README.md#the-wrapper-system)).
-- **To switch den off in a shell, comment that line out.** If you delete it,
-  `den upgrade --refresh` puts it back.
-- **`den upgrade` alone updates no installed file.** `--refresh` adds the skills,
-  instructions and shell files you did not change ([more](den/README.md#den-upgrade)).
+- **To switch den off there, comment that line out.** If you delete it,
+  `den upgrade --refresh` can put it back.
+- **`den upgrade` alone updates only den itself.** With `--refresh` it also replaces
+  the skills, instructions and shell files that you did not change
+  ([more](den/README.md#den-upgrade)).
   For cheatsheets, mods and `--target` directories, run `den install` for them again.
 - **`den uninstall` keeps an installed file that you changed.** From a startup file
   it removes only den's block ([more](den/README.md#commands)).

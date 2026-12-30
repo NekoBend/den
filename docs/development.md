@@ -31,17 +31,18 @@ What `den install skills` and `den install shell` do in detail:
 
 ## Tests
 
-What the tests and checks need, with the versions that CI pins:
+In a virtual environment with Python 3.12 or later, install what the tests and
+checks need, with the versions that CI pins:
 
 ```sh
-pip install pytest pyyaml rich structlog questionary ruff==0.16.0 ty==0.0.55
+python -m pip install pytest pyyaml rich structlog questionary ruff==0.16.0 ty==0.0.55
 ```
 
 You also need Bats. Some tests are skipped, or fail, without ripgrep, `fd` (Ubuntu
 installs it as `fdfind`: link it), sd and zsh. Then, from the root of the repository:
 
 ```sh
-python3 -m pytest tests/den tests/agents
+python -m pytest tests/den tests/agents
 bats tests/agents/run-checks.bats
 ruff check agents den tests hatch_build.py
 ruff format --check agents den tests hatch_build.py
