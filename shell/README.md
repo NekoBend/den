@@ -37,12 +37,13 @@ line of its own (commented out or not) and den reads it right.
 | File | When | What it does |
 | --- | --- | --- |
 | `~/.bashrc` | bash is on `PATH`, or the file exists | adds the line that loads den |
-| `~/.zshrc` | zsh is on `PATH`, or the file exists | the same |
-| `Microsoft.PowerShell_profile.ps1` | always on Windows, else when `pwsh` is on `PATH` | the same |
-| that file, and `profile.ps1` beside it | when it holds the block of Microsoft coreutils | takes the block out, after a backup (see [the wrapper system](#the-wrapper-system)) |
+| `~/.zshrc` | zsh is on `PATH`, or the file exists | adds the line that loads den |
+| `Microsoft.PowerShell_profile.ps1` | on Windows always, elsewhere when `pwsh` is on `PATH` | adds the line that loads den |
+| that file, and `profile.ps1` beside it | the same, and it holds the block of Microsoft coreutils | takes the block out, after a backup (see [the wrapper system](#the-wrapper-system)) |
 
-A file of the first three rows that is missing is created. den sets up one
-PowerShell: `pwsh` if you have it, else Windows PowerShell.
+To add its line, den creates the file when it is missing. On Windows it asks `pwsh`
+for the profile directory, then Windows PowerShell, and takes the first answer;
+without one it takes `~/Documents/PowerShell`.
 
 zsh reads `$ZDOTDIR/.zshrc` instead of `~/.zshrc` when `ZDOTDIR` is set. den does
 not look at `ZDOTDIR`: copy its line into that file yourself, and take it out again
