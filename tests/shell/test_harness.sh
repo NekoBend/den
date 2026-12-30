@@ -206,7 +206,8 @@ for _jobs in 1 2; do
     rm -f "$WORK/peak"
     run_stand_ins "$_jobs"
     assert_contains "harness/run.sh $_jobs at a time: all suites pass" "TOTAL: 5 passed, 0 failed" "$actual"
-    assert_eq "harness/run.sh $_jobs at a time: never more" "" "$(awk -v max="$_jobs" '$1 > max' "$WORK/peak")"
+    assert_eq "harness/run.sh $_jobs at a time: never more, in all five" "5" \
+        "$(awk -v max="$_jobs" '$1 >= 1 && $1 <= max' "$WORK/peak" | wc -l | tr -d ' ')"
 done
 
 echo "[harness] run.sh fails on every suite that did not end well"
@@ -264,10 +265,10 @@ no_stand_ins
 # ignores SIGTERM and starts one child after the other. All of them hold the
 # lock of a file that this suite asks for at the end.
 stand_in_suite a_long "exec 9<'$WORK/lock'; flock -s 9; timeout 60 sleep 60 & touch '$WORK/a-started'; wait"
-stand_in_suite b_stubborn "exec 9<'$WORK/lock'; flock -s 9; trap '' TERM; touch '$WORK/b-started'; for _ in \$(seq 1000); do sleep 0.05; done"
+stand_in_suite b_stubborn "exec 9<'$WORK/lock'; flock -s 9; trap '' TERM; touch '$WORK/b-started'; for _ in \$(seq 1000); do sleep 0.05; done; touch '$WORK/b-ran-out'"
 stand_in_suite c_waits "touch '$WORK/c-started'"
 for _sig in HUP INT TERM; do
-    rm -f "$WORK"/[abc]-started
+    rm -f "$WORK"/[abc]-started "$WORK/b-ran-out"
     : >"$WORK/lock"
     # env: this suite may itself run where these signals are ignored.
     env --default-signal=HUP,INT,TERM TMPDIR="$RUNNER_TMP" SHELL_TEST_JOBS=2 \
@@ -281,6 +282,7 @@ for _sig in HUP INT TERM; do
     rc=$?
     case $_sig in HUP) _want=129 ;; INT) _want=130 ;; *) _want=143 ;; esac
     assert_eq "harness/run.sh stopped by $_sig: exit code" "$_want" "$rc"
+    assert_not_exists "harness/run.sh stopped by $_sig: did not wait for the end of a suite" "$WORK/b-ran-out"
     flock -n "$WORK/lock" true
     assert_eq "harness/run.sh stopped by $_sig: the suites and all they started ended" "0" "$?"
     assert_not_exists "harness/run.sh stopped by $_sig: starts no further suite" "$WORK/c-started"
@@ -306,6 +308,7 @@ rm -f "$WORK/a-started"
 PATH="$WORK/slowbin:$PATH" TMPDIR="$RUNNER_TMP" SHELL_TEST_JOBS=1 bash "$RUNNER_DIR/run.sh" >/dev/null 2>&1 &
 _runner=$!
 for _ in $(seq 100); do [ -e "$WORK/on-its-way" ] && break; sleep 0.1; done
+assert_exists "harness/run.sh stopped early: a suite was on its way" "$WORK/on-its-way"
 kill -TERM "$_runner"
 wait "$_runner"
 assert_eq "harness/run.sh stopped early: exit code" "143" "$?"

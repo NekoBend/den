@@ -35,17 +35,18 @@ fi
 OUT="$(mktemp -d)" && [ -d "$OUT" ] || { echo "run.sh: mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${OUT:?}"' EXIT
 
-# suite_pids - print the processes in the sessions of the suites.
+# suite_pids - print the processes in the sessions of the suites, without
+# zombies: those have ended, and only wait to be reaped.
 suite_pids() {
-    local sids stat line pid
+    local sids stat line pid state
     sids=" $(cat "$OUT"/*.sid 2>/dev/null | tr '\n' ' ')"
     for stat in /proc/[0-9]*/stat; do
         read -r line 2>/dev/null <"$stat" || continue
         pid=${line%% *}
         # The name in parentheses may hold spaces: state, ppid, pgrp and the
         # session follow the last one.
-        read -r _ _ _ line _ <<<"${line##*) }"
-        [[ "$sids" == *" $line "* ]] && echo "$pid"
+        read -r state _ _ line _ <<<"${line##*) }"
+        [[ "$state" != Z && "$sids" == *" $line "* ]] && echo "$pid"
     done
 }
 
