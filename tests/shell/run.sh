@@ -35,36 +35,39 @@ fi
 OUT="$(mktemp -d)" && [ -d "$OUT" ] || { echo "run.sh: mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${OUT:?}"' EXIT
 
-# in_sessions <sid>... - print the processes in these sessions.
-in_sessions() {
-    local stat line pid
+# suite_pids - print the processes in the sessions of the suites.
+suite_pids() {
+    local sids stat line pid
+    sids=" $(cat "$OUT"/*.sid 2>/dev/null | tr '\n' ' ')"
     for stat in /proc/[0-9]*/stat; do
         read -r line 2>/dev/null <"$stat" || continue
         pid=${line%% *}
         # The name in parentheses may hold spaces: state, ppid, pgrp and the
         # session follow the last one.
         read -r _ _ _ line _ <<<"${line##*) }"
-        case " $* " in *" $line "*) echo "$pid" ;; esac
+        [[ "$sids" == *" $line "* ]] && echo "$pid"
     done
 }
 
 # stop_suites <status> - end this script and what runs in the sessions of its
-# suites, also in process groups of their own (timeout makes one). What left
-# its session, such as a tmux server, stays.
+# suites, also in process groups of their own (timeout makes one): SIGTERM, and
+# SIGKILL for what is left after two seconds or started since. What left its
+# session, such as a tmux server, stays.
 stop_suites() {
-    local sids pids
+    local pids try
     trap '' HUP INT TERM
-    sids=$(cat "$OUT"/*.sid 2>/dev/null | tr '\n' ' ')
-    for sig in TERM CONT; do
-        pids=$(in_sessions $sids)
-        [ -z "$pids" ] || kill -"$sig" $pids 2>/dev/null
-    done
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-        pids=$(in_sessions $sids)
+    : >"$OUT/stopping" # a suite about to start ends at this file, see run_suite
+    for try in {1..50}; do
+        pids=$(suite_pids)
         [ -n "$pids" ] || break
+        if [ "$try" -eq 1 ]; then
+            kill -TERM $pids 2>/dev/null
+            kill -CONT $pids 2>/dev/null
+        elif [ "$try" -gt 10 ]; then
+            kill -KILL $pids 2>/dev/null
+        fi
         sleep 0.2
     done
-    [ -z "$pids" ] || kill -KILL $pids 2>/dev/null
     wait
     echo "run.sh: stopped before the end" >&2
     exit "$1"
@@ -77,7 +80,7 @@ trap 'stop_suites 143' TERM
 # and its exit code in $OUT/<name>.rc. Each suite gets XDG directories of its
 # own: pwsh keeps its startup profile cache under XDG_CACHE_HOME, and several
 # pwsh at once damage a shared one. It runs in a session of its own (its number
-# in $OUT/<name>.sid): stop_suites finds its processes by it, and an interactive
+# in $OUT/<name>.sid): suite_pids finds its processes by it, and an interactive
 # shell in a suite cannot stop at the terminal of this script. The signals are at
 # their defaults: bash ignores SIGINT and SIGQUIT in a background command, and
 # some suites test how an interrupt is handled.
@@ -85,8 +88,10 @@ run_suite() {
     local xdg="$OUT/$2.xdg" start=$SECONDS rc
     mkdir -p "$xdg/cache" "$xdg/data" "$xdg/config" || return 1
     XDG_CACHE_HOME="$xdg/cache" XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" \
-        setsid env --default-signal=HUP,INT,QUIT,TERM \
-        bash -c 'echo "$$" >"$1" && exec bash "$2"' _ "$OUT/$2.sid" "$1" >"$OUT/$2.log" 2>&1 </dev/null
+        setsid env --default-signal bash -c '
+            echo "$$" >"$1" || exit 1
+            [ ! -e "$2" ] && exec bash "$3"
+        ' _ "$OUT/$2.sid" "$OUT/stopping" "$1" >"$OUT/$2.log" 2>&1 </dev/null
     rc=$?
     echo "$rc" >"$OUT/$2.rc"
     # Shows which suites are done when the job is stopped before the end.
@@ -119,8 +124,7 @@ for test_file in "${SUITES[@]}"; do
     # and may hold such words, and a suite may print the output of another one.
     pass=0 fail=0 problem="no summary line"
     while IFS= read -r line; do
-        [[ "$line" == "--- $suite_name: "* ]] || continue
-        [[ "$line" =~ :\ ([0-9]+)\ passed,\ ([0-9]+)\ failed\ ---$ ]] || continue
+        [[ "${line#"--- $suite_name: "}" =~ ^([0-9]+)\ passed,\ ([0-9]+)\ failed\ ---$ ]] || continue
         pass=$((10#${BASH_REMATCH[1]})) fail=$((10#${BASH_REMATCH[2]})) problem=""
     done < <(grep -aE '^--- .* ---$' "$OUT/$suite_name.log" 2>/dev/null)
 
