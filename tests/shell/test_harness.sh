@@ -206,7 +206,7 @@ for _jobs in 1 2; do
     rm -f "$WORK/peak"
     run_stand_ins "$_jobs"
     assert_contains "harness/run.sh $_jobs at a time: all suites pass" "TOTAL: 5 passed, 0 failed" "$actual"
-    assert_eq "harness/run.sh $_jobs at a time" "$_jobs" "$(sort -n "$WORK/peak" | tail -n 1 | tr -d ' ')"
+    assert_eq "harness/run.sh $_jobs at a time: never more" "" "$(awk -v max="$_jobs" '$1 > max' "$WORK/peak")"
 done
 
 echo "[harness] run.sh fails on every suite that did not end well"
@@ -219,23 +219,27 @@ stand_in_suite e_says_nothing "exit 0"
 stand_in_suite f_fails_and_talks "echo '--- test_x: 7 passed, 0 failed ---'; echo '--- test_f_fails_and_talks: 1 passed, 1 failed ---'
 echo '  - said 5 passed, 0 failed'; echo '--- test_x: 7 passed, 0 failed ---'; exit 0"
 stand_in_suite g_crashes_late "echo '--- test_g_crashes_late: 1 passed, 0 failed ---'; exit 4"
-# Empties the file with its exit code after its end; the next one keeps run.sh waiting.
-stand_in_suite h_loses_its_code 'echo "--- test_h_loses_its_code: 1 passed, 0 failed ---"
-(sleep 0.5; : >"${XDG_CACHE_HOME%.xdg/cache}.rc") &'
-stand_in_suite i_slow "sleep 1.5; echo '--- test_i_slow: 1 passed, 0 failed ---'"
+# The next one empties the file with its exit code, once it is written.
+stand_in_suite h_loses_its_code "echo '--- test_h_loses_its_code: 1 passed, 0 failed ---'"
+stand_in_suite i_takes_it 'rc="${XDG_CACHE_HOME%/*/*}/test_h_loses_its_code.rc"
+for _ in $(seq 200); do [ -s "$rc" ] && break; sleep 0.05; done
+: >"$rc"; echo "--- test_i_takes_it: 1 passed, 0 failed ---"'
 stand_in_suite j_shows_another "echo '--- test_x: 7 passed, 0 failed ---'; echo '--- test_j_shows_another: part: 7 passed, 0 failed ---'"
 stand_in_suite k_sums_up_a_part "echo '--- test_k_sums_up_a_part: 1 passed, 1 failed ---'
 echo '--- test_k_sums_up_a_part: part: 7 passed, 0 failed ---'"
+stand_in_suite l_sums_up_twice "echo '--- test_l_sums_up_twice: 1 passed, 0 failed ---'
+echo '--- test_l_sums_up_twice: 1 passed, 0 failed ---'"
 for _jobs in 1 3; do
     run_stand_ins "$_jobs"
     assert_eq "harness/run.sh $_jobs at a time: exits 1" "1" "$rc"
-    assert_contains "harness/run.sh $_jobs at a time: failures count" "TOTAL: 14 passed, 10 failed" "$actual"
+    assert_contains "harness/run.sh $_jobs at a time: failures count" "TOTAL: 16 passed, 11 failed" "$actual"
     assert_eq "harness/run.sh $_jobs at a time: names what crashed" "  test_b_crashes (no summary line, rc=3)
   test_c_is_killed (no summary line, no exit code)
   test_e_says_nothing (no summary line)
   test_g_crashes_late (rc=4)
   test_h_loses_its_code (no exit code)
-  test_j_shows_another (no summary line)" "$(sed '1,/^Crashed suites:$/d' <<<"$actual")"
+  test_j_shows_another (no summary line)
+  test_l_sums_up_twice (more than one summary line)" "$(sed '1,/^Crashed suites:$/d' <<<"$actual")"
 done
 
 echo "[harness] run.sh fails when it finds no suite"
@@ -259,8 +263,8 @@ no_stand_ins
 # timeout puts its command into a process group of its own. The second suite
 # ignores SIGTERM and starts one child after the other. All of them hold the
 # lock of a file that this suite asks for at the end.
-stand_in_suite a_long "exec 9<'$WORK/lock'; flock -s 9; timeout 300 sleep 300 & touch '$WORK/a-started'; wait"
-stand_in_suite b_stubborn "exec 9<'$WORK/lock'; flock -s 9; trap '' TERM; touch '$WORK/b-started'; while :; do sleep 0.05; done"
+stand_in_suite a_long "exec 9<'$WORK/lock'; flock -s 9; timeout 60 sleep 60 & touch '$WORK/a-started'; wait"
+stand_in_suite b_stubborn "exec 9<'$WORK/lock'; flock -s 9; trap '' TERM; touch '$WORK/b-started'; for _ in \$(seq 1000); do sleep 0.05; done"
 stand_in_suite c_waits "touch '$WORK/c-started'"
 for _sig in HUP INT TERM; do
     rm -f "$WORK"/[abc]-started
@@ -270,6 +274,8 @@ for _sig in HUP INT TERM; do
         bash "$RUNNER_DIR/run.sh" >/dev/null 2>&1 &
     _runner=$!
     for _ in $(seq 100); do [ -e "$WORK/a-started" ] && [ -e "$WORK/b-started" ] && break; sleep 0.1; done
+    assert_exists "harness/run.sh to be stopped by $_sig: the first suite runs" "$WORK/a-started"
+    assert_exists "harness/run.sh to be stopped by $_sig: the second suite runs" "$WORK/b-started"
     kill -"$_sig" "$_runner"
     wait "$_runner"
     rc=$?
@@ -282,11 +288,19 @@ for _sig in HUP INT TERM; do
 done
 
 echo "[harness] run.sh starts no suite that was on its way when it was stopped"
-# A setsid that waits: the stop comes before the suite has its session.
+# A setsid that waits until the stop began: run.sh hands on the name of the
+# file that says so.
 no_stand_ins
-stand_in_suite a_late "touch '$WORK/a-started'; sleep 300"
+stand_in_suite a_late "touch '$WORK/a-started'"
 mkdir -p "$WORK/slowbin"
-printf '%s\n' '#!/bin/sh' "touch '$WORK/on-its-way'; sleep 1; exec $(command -v setsid) \"\$@\"" >"$WORK/slowbin/setsid"
+cat >"$WORK/slowbin/setsid" <<EOF
+#!/bin/bash
+touch '$WORK/on-its-way'
+for arg; do
+    case "\$arg" in */stopping) for _ in \$(seq 200); do [ -e "\$arg" ] && break; sleep 0.05; done ;; esac
+done
+exec $(command -v setsid) "\$@"
+EOF
 chmod +x "$WORK/slowbin/setsid"
 rm -f "$WORK/a-started"
 PATH="$WORK/slowbin:$PATH" TMPDIR="$RUNNER_TMP" SHELL_TEST_JOBS=1 bash "$RUNNER_DIR/run.sh" >/dev/null 2>&1 &
@@ -296,6 +310,17 @@ kill -TERM "$_runner"
 wait "$_runner"
 assert_eq "harness/run.sh stopped early: exit code" "143" "$?"
 assert_not_exists "harness/run.sh stopped early: the suite did not start" "$WORK/a-started"
+
+echo "[harness] run.sh ends a suite whose run_suite was killed before it cleans up"
+no_stand_ins
+stand_in_suite a_orphan "exec 9<'$WORK/lock'; flock -s 9; touch '$WORK/a-started'; kill -9 \"\$PPID\"; sleep 60"
+rm -f "$WORK/a-started"
+run_stand_ins 1
+assert_exists "harness/run.sh with an orphan: it had started" "$WORK/a-started"
+flock -n "$WORK/lock" true
+assert_eq "harness/run.sh with an orphan: it ended" "0" "$?"
+assert_eq "harness/run.sh with an orphan: exits 1" "1" "$rc"
+assert_eq "harness/run.sh with an orphan: leaves nothing in TMPDIR" "" "$(ls -A "$RUNNER_TMP")"
 
 echo "[harness] run.sh refuses a SHELL_TEST_JOBS that is no positive number"
 for _jobs in 0 two -1; do

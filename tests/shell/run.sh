@@ -49,25 +49,37 @@ suite_pids() {
     done
 }
 
-# stop_suites <status> - end this script and what runs in the sessions of its
-# suites, also in process groups of their own (timeout makes one): SIGTERM, and
-# SIGKILL for what is left after two seconds or started since. What left its
-# session, such as a tmux server, stays.
-stop_suites() {
-    local pids try
-    trap '' HUP INT TERM
-    : >"$OUT/stopping" # a suite about to start ends at this file, see run_suite
+# end_suites - end what still runs in the sessions of the suites, also in process
+# groups of its own (timeout makes one): SIGTERM, and SIGKILL for what is left
+# after two seconds or started since. What left its session, such as a tmux
+# server, stays.
+end_suites() {
+    local pids try empty=0
     for try in {1..50}; do
         pids=$(suite_pids)
-        [ -n "$pids" ] || break
-        if [ "$try" -eq 1 ]; then
+        if [ -z "$pids" ]; then
+            # Twice: one look can miss a child whose parent just ended.
+            empty=$((empty + 1))
+            [ "$empty" -lt 2 ] || break
+            sleep 0.05
+            continue
+        fi
+        empty=0
+        if [ "$try" -gt 10 ]; then
+            kill -KILL $pids 2>/dev/null
+        elif [ "$try" -le 2 ]; then
             kill -TERM $pids 2>/dev/null
             kill -CONT $pids 2>/dev/null
-        elif [ "$try" -gt 10 ]; then
-            kill -KILL $pids 2>/dev/null
         fi
         sleep 0.2
     done
+}
+
+# stop_suites <status> - end this script before its time.
+stop_suites() {
+    trap '' HUP INT TERM
+    : >"$OUT/stopping" # a suite about to start ends at this file, see run_suite
+    end_suites
     wait
     echo "run.sh: stopped before the end" >&2
     exit "$1"
@@ -81,9 +93,9 @@ trap 'stop_suites 143' TERM
 # own: pwsh keeps its startup profile cache under XDG_CACHE_HOME, and several
 # pwsh at once damage a shared one. It runs in a session of its own (its number
 # in $OUT/<name>.sid): suite_pids finds its processes by it, and an interactive
-# shell in a suite cannot stop at the terminal of this script. The signals are at
-# their defaults: bash ignores SIGINT and SIGQUIT in a background command, and
-# some suites test how an interrupt is handled.
+# shell in a suite cannot stop at the terminal of this script. No signal is left
+# ignored from outside: bash starts a background command with SIGINT and SIGQUIT
+# ignored, and some suites test how an interrupt is handled.
 run_suite() {
     local xdg="$OUT/$2.xdg" start=$SECONDS rc
     mkdir -p "$xdg/cache" "$xdg/data" "$xdg/config" || return 1
@@ -109,6 +121,8 @@ for test_file in "${SUITES[@]}"; do
     running=$((running + 1))
 done
 wait
+# A suite whose run_suite was killed may still write to its files.
+end_suites
 
 # The results, in the order of the names.
 for test_file in "${SUITES[@]}"; do
@@ -122,10 +136,12 @@ for test_file in "${SUITES[@]}"; do
     # Both counts come from the line that print_summary wrote for this suite
     # ("--- <name>: N passed, M failed ---"): labels of failed checks follow it
     # and may hold such words, and a suite may print the output of another one.
+    # Two such lines would leave open which one counts.
     pass=0 fail=0 problem="no summary line"
     while IFS= read -r line; do
         [[ "${line#"--- $suite_name: "}" =~ ^([0-9]+)\ passed,\ ([0-9]+)\ failed\ ---$ ]] || continue
-        pass=$((10#${BASH_REMATCH[1]})) fail=$((10#${BASH_REMATCH[2]})) problem=""
+        [ "$problem" = "no summary line" ] && problem="" || problem="more than one summary line"
+        pass=$((pass + 10#${BASH_REMATCH[1]})) fail=$((fail + 10#${BASH_REMATCH[2]}))
     done < <(grep -aE '^--- .* ---$' "$OUT/$suite_name.log" 2>/dev/null)
 
     # No failure in the summary is not enough: a suite that was killed, or that
