@@ -31,7 +31,14 @@ What `den install skills` and `den install shell` do in detail:
 
 ## Tests
 
-From the root of the repository:
+What the tests and checks need, with the versions that CI pins:
+
+```sh
+pip install pytest pyyaml rich structlog questionary ruff==0.16.0 ty==0.0.55
+```
+
+Some tests are skipped, or fail, without other tools, such as ripgrep, fd, sd and
+zsh. Then, from the root of the repository:
 
 ```sh
 python3 -m pytest tests/den tests/agents
@@ -41,7 +48,8 @@ ruff format --check agents den tests hatch_build.py
 ty check den
 ```
 
-The shell tests run in Docker:
+These are the main checks; CI runs a few more (below). The shell tests run in
+Docker:
 
 ```sh
 docker build -f tests/shell/Dockerfile -t den-shell-test .
@@ -50,7 +58,7 @@ docker run --rm den-shell-test
 
 ## CI
 
-`.github/workflows/ci.yml` runs on each pull request and on `main`:
+`.github/workflows/ci.yml` runs on `main` and on each pull request into it:
 
 | Job | Checks |
 | --- | --- |
@@ -66,7 +74,7 @@ Two more workflows are about the dev container image:
 - `docker-dev-image.yml` builds it when `docker/` or the workflow changes, or by
   hand, and checks it, for example the `HOME` and `PATH` that `root` and `dev` get.
 - `docker-weekly.yml` builds it without a cache every Monday, scans it with Trivy,
-  and opens an issue when that fails
+  and opens an issue when that fails, or comments on the one that is open
   ([docker/README.md](../docker/README.md#weekly-build-and-scan)).
 
 ## History

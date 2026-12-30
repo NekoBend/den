@@ -13,20 +13,16 @@ den install            # asks what you want: shell, skills, cheatsheets, mods
 - **One tool:** den carries the files it installs, so you need no clone.
 - **Careful:** unless you use `--force`, it does not overwrite a file that differs
   from its own without asking.
-- **Several shells:** bash, zsh and PowerShell, and a smaller set for Windows cmd.
+- **Several shells:** bash, zsh and PowerShell, and a smaller set for the Windows
+  Command Prompt with Clink.
 
 **Status: personal project.** There are no releases: you install the newest state
 of `main`.
 
 ## Installation
 
-With [uv](https://docs.astral.sh/uv/) (git is needed too):
-
-```sh
-uv tool install git+https://github.com/NekoBend/den.git
-```
-
-From a checkout: `uv tool install .`
+The first line above is all. It needs [uv](https://docs.astral.sh/uv/) and git.
+From a checkout, use `uv tool install .` instead.
 
 ## What it can do
 
@@ -35,29 +31,28 @@ From a checkout: `uv tool install .`
 | choose step by step | `den install` | [den](den/README.md#commands) |
 | set up your shell | `den install shell` | [shell](shell/README.md) |
 | give coding agents den's nine skills | `den install skills --tool claude` | [agents](agents/README.md#install) |
-| read quick references offline | `den install cheatsheets`, then `cheat` in den's shell | [cheatsheets](shell/README.md#cheatsheets) |
+| read quick references offline | `den install cheatsheets`, then `cheat ls` in den's bash, zsh or PowerShell | [cheatsheets](shell/README.md#cheatsheets) |
 | copy den's mod for Claude Code | `den install mods` | [mods](den/README.md#commands) |
-| check a Python file with ruff and ty | `den verify file.py` | [verify](den/README.md#den-verify) |
-| update den, its skills and its shell files | `den upgrade --refresh` | [upgrade](den/README.md#den-upgrade) |
+| check a Python file with your ruff and ty | `den verify file.py` | [verify](den/README.md#den-verify) |
+| update den and the files you did not change | `den upgrade --refresh` | [upgrade](den/README.md#den-upgrade) |
 | remove what it installed | `den uninstall` | [uninstall](den/README.md#commands) |
-| build my dev container | `docker build` | [docker](docker/README.md) |
+| build my dev container | Docker | [the command](docker/README.md#build) |
 
 ## Examples
 
-See what would change, without changing it:
+See where the shell files would go, without writing them:
 
 ```sh
 den install shell --dry-run
 ```
 
-Skills for every tool den knows, with the general instructions
-(`AGENTS.md` or `CLAUDE.md`):
+Skills for every tool den knows, with each tool's file for general instructions:
 
 ```sh
 den install skills --all-tools --with-parent
 ```
 
-Skills for Codex, and the block for its `config.toml`:
+Skills for Codex. It prints a block to paste into `~/.codex/config.toml`:
 
 ```sh
 den install skills --target ~/.codex --codex-config
@@ -68,17 +63,20 @@ den install skills --target ~/.codex --codex-config
 - **The shell setup takes over some commands you type**, such as `ls`, `cat`,
   `grep`, `cd` and `python`. See [where they apply](COMMANDS.md) and
   [how to switch some off](shell/README.md#toggles-and-environment).
-- **`den upgrade` alone leaves the installed files as they are.** `--refresh`
-  renews the skills and shell files. For cheatsheets, mods and a `--target`
-  directory, run that `den install` again ([upgrade](den/README.md#den-upgrade)).
-- **`den uninstall` keeps a file that differs from den's version**, and shows its
-  plan before it deletes ([uninstall](den/README.md#commands)).
+- **`den upgrade` alone leaves the installed files as they are.** `--refresh` also
+  updates skills and shell files, but not those you changed or deleted
+  ([upgrade](den/README.md#den-upgrade)).
+- **`den uninstall` keeps an installed file that you changed.** From your shell's
+  startup file it removes only den's block ([uninstall](den/README.md#commands)).
+- **Name a `--target` directory again** to update or uninstall it.
+- **`den verify` skips a check when ruff or ty is missing**, and prints `SKIP`.
 - **Files that only an older den installed stay behind.**
   [MIGRATIONS.md](MIGRATIONS.md) lists them with the way to clear each.
 - **A mod does nothing until you turn it on.** `den install mods` prints the
   commands for that.
-- **Hooks, the workspace memory and `den board` are gone**
-  ([what they left behind](MIGRATIONS.md)).
+- **Gone:** [hooks and the workspace memory](MIGRATIONS.md#9-den-memory-and-the-per-turn-hook-removed-2026-11),
+  and [`den board`](MIGRATIONS.md#10-den-board-removed-2026-11). The links say what
+  they left behind.
 
 ## Requirements
 
@@ -104,12 +102,8 @@ den install skills --target ~/.codex --codex-config
 
 ## Development
 
-```sh
-python3 -m pytest tests/den tests/agents
-ruff check agents den tests hatch_build.py
-```
-
-All checks, and the shell tests in Docker: [docs/development.md](docs/development.md#tests).
+[docs/development.md](docs/development.md#tests) has the tests, what they need, and
+the CI jobs.
 
 ## License
 
