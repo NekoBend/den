@@ -31,14 +31,15 @@ What `den install skills` and `den install shell` do in detail:
 
 ## Tests
 
-In a virtual environment with Python 3.12 or later, install what the tests and
+In an active virtual environment with Python 3.12 or later and pip
+(`uv venv --seed` makes one), install what the tests and
 checks need, with the versions that CI pins:
 
 ```sh
 python -m pip install pytest pyyaml rich structlog questionary ruff==0.16.0 ty==0.0.55
 ```
 
-You also need Bats. Some tests are skipped, or fail, without ripgrep, `fd` (Ubuntu
+You also need Bats, and GNU `timeout` for its suite. Some tests are skipped, or fail, without ripgrep, `fd` (Ubuntu
 installs it as `fdfind`: link it), sd and zsh. Then, from the root of the repository:
 
 ```sh

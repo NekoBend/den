@@ -41,7 +41,7 @@ of `main`.
 | copy den's mod for Claude Code | `den install mods` | [mods](den/README.md#commands) |
 | check a Python file with your ruff and ty | `den verify file.py` | [verify](den/README.md#den-verify) |
 | update den, its skills and shell files | `den upgrade --refresh` | [upgrade](den/README.md#den-upgrade) |
-| remove what it installed | `den uninstall` | [uninstall](den/README.md#commands) |
+| choose what to uninstall | `den uninstall` | [uninstall](den/README.md#commands) |
 | build my dev container | Docker | [build command](docker/README.md#build) |
 
 ## Examples
@@ -59,7 +59,7 @@ den install skills --all-tools --with-parent
 ```
 
 Skills for Codex. It prints a block to paste into `~/.codex/config.toml`. To remove
-them, name the directory again: `den uninstall skills --target ~/.codex`.
+them, take that block out and run `den uninstall skills --target ~/.codex`.
 
 ```sh
 den install skills --target ~/.codex --codex-config
@@ -76,8 +76,8 @@ den install skills --target ~/.codex --codex-config
 - **To switch den off there, comment that line out.** If you delete it,
   `den upgrade --refresh` can put it back.
 - **`den upgrade` alone updates only den itself.** With `--refresh` it also replaces
-  the skills, instructions and shell files that you did not change
-  ([more](den/README.md#den-upgrade)).
+  the skills, instructions and shell files that still match the version you upgrade
+  from ([more](den/README.md#den-upgrade)).
   For cheatsheets, mods and `--target` directories, run `den install` for them again.
 - **`den uninstall` keeps an installed file that you changed.** From a startup file
   it removes only den's block ([more](den/README.md#commands)).
