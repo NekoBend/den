@@ -139,7 +139,7 @@ ARG BUILD_JOBS=
 # renovate: datasource=crate depName=bat versioning=semver
 ARG BAT_VERSION=0.27.0
 # renovate: datasource=crate depName=bottom versioning=semver
-ARG BOTTOM_VERSION=0.15.0
+ARG BOTTOM_VERSION=0.16.1
 # renovate: datasource=crate depName=du-dust versioning=semver
 ARG DU_DUST_VERSION=1.2.8
 # renovate: datasource=crate depName=fd-find versioning=semver
